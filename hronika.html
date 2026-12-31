@@ -1,0 +1,53 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Хроника дня · прИИложения</title><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-hronika031site2027'; style-src 'unsafe-inline'; connect-src https://functions.yandexcloud.net https://hronika-app.dsaskarov-dmitry.workers.dev; base-uri 'none'; form-action 'none'">
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:0 6vw 60px;max-width:1160px;background:radial-gradient(ellipse at 85% 30%,#193345,transparent 55%),#09121e;color:#eef6fa;font:17px/1.55 system-ui}nav,section{display:flex;align-items:center;justify-content:space-between;gap:26px}nav{padding:24px 0;border-bottom:1px solid #ffffff24}a{color:#8de3cd;text-decoration:none}a:hover{text-decoration:underline}nav a:first-child{font-weight:bold;color:white}section{padding:7vh 0}article{max-width:520px;flex:1}small{color:#93ebd0;letter-spacing:.1em}h1{font-size:clamp(39px,5.3vw,67px);line-height:1.04;letter-spacing:-.05em;margin:20px 0}p,summary{color:#c1cedb}button,.cta{border:none;border-radius:14px;background:#ffda90;color:#142231;display:inline-block;padding:14px 19px;font:inherit;font-weight:bold;cursor:pointer;margin:4px 8px 4px 0}button:disabled{opacity:.55}aside{width:min(360px,100%);background:#101f30;border:1px solid #bed4ef38;padding:25px;border-radius:28px;box-shadow:0 25px 60px #0004}aside p{padding:0 0 17px 18px;border-left:2px solid #81dbc8;margin-bottom:0}aside b{display:block;color:white}time,strong{color:#ffda90}details{border-top:1px solid #ffffff24;padding:18px 0;cursor:pointer}summary{color:white;font-weight:600}#status{font-size:15px} @media(max-width:780px){section{flex-direction:column;align-items:start;padding:35px 0}aside{width:100%}}
+</style>
+<nav><a href="/#catalog">‹ прИИложения</a><a href="/kabinet.html">Мой кабинет</a></nav>
+<main><section><article><small id="ver">ANDROID 8+</small><h1>Хроника дня</h1>
+<p>Запишите мысль, отметьте сделанное и соберите итоги дня. Если работаете за полночь, записи до пяти утра останутся во вчерашней ленте.</p>
+<strong>100 ₽ один раз</strong> · обновления включены
+<p id="status" role="status">Проверяем доступность покупки…</p><div id="actions"></div>
+</article><aside><small>ПРИМЕР ЛЕНТЫ</small><p><time>09:10</time><b>Идея</b>Снять короткое видео о проекте</p><p><time>16:40</time><b>Сделано</b>Записал первый дубль</p><p><time>00:15 · после полуночи</time><b>Мысль</b>Начать ролик с результата</p></aside></section>
+<details open><summary>Как сохранить записи при обновлении?</summary><p>В «Копии и данные» сохраните JSON в надёжное место. Устанавливайте новую версию поверх прежней. В разделе «Обновления» можно проверить версию и включить ежедневную проверку при запуске. Для загрузки введите личный код с этой страницы и подтвердите установку в Android.</p></details>
+<details><summary>Кто видит мой дневник?</summary><p>Записи хранятся на телефоне. Проверка версии и скачивание не передают текст записей. Диктовка и облачное сохранение копий зависят от выбранных сервисов. Статистика использования приложений включается отдельно. При удалении приложения без копии можно потерять записи.</p></details>
+<details><summary>Как вернуть доступ после смены телефона?</summary><p>Войдите в тот же кабинет, вернитесь сюда и скачайте APK. Восстановите записи из своей копии. В кабинет дневник не загружается.</p></details></main>
+<script nonce="hronika031site2027">
+const api='https://functions.yandexcloud.net/d4enbk0c6huhltqsm5av?a=',host='https://hronika-app.dsaskarov-dmitry.workers.dev',s=document.querySelector('#status'),box=document.querySelector('#actions');
+const session=()=>localStorage.getItem('iigry-sess'), product='hronika-life';
+function show(t){s.textContent=t;box.replaceChildren()}
+function button(t,f){const b=document.createElement('button');b.textContent=t;b.onclick=async()=>{b.disabled=true;try{await f()}catch{offline()}finally{b.disabled=false}};box.append(b)}
+function offline(){show('Продажи пока закрыты. Если уже оплатили, проверьте доступ позже.');button('Проверить ещё раз',()=>location.reload())}
+async function request(url,body){
+ const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),16000);
+ try{const r=await fetch(url,{cache:'no-store',redirect:'error',signal:ctrl.signal,...(body?{method:'POST',body,headers:{'Content-Type':url===host+'/apk'?'text/plain':'application/json'}}:{})});if(!r.ok)throw Error();return r}finally{clearTimeout(timer)}
+}
+async function start(){
+ const v=await (await request(host+'/version')).json();
+ if(v.package!=='ru.dsaskarov.hronika'||!/^\d+\.\d+\.\d+$/.test(v.name))throw Error();
+ document.querySelector('#ver').textContent='ANDROID 8+   /   '+v.name;
+ const p=await (await request(api+'hronika')).json();
+ if(p.price!=='100.00'||p.prod!==product)throw Error();
+ const token=session();
+ if(!token){if(!p.available)throw Error();show('Войдите в кабинет и вернитесь сюда для покупки.');const a=document.createElement('a');a.href='/kabinet.html';a.className='cta';a.textContent='Войти';box.append(a);return}
+ function guard(){if(session()!==token)throw Error()}
+ async function access(buy=false){
+ guard();show('Проверяем покупку…');
+ const d=await (await request(api+'u',JSON.stringify({token,op:buy?'diaryBuy':'diaryStatus',prod:product,accept:buy?'100.00':undefined}))).json();guard();
+ if(d.price!=='100.00')throw Error();
+ if(d.access===true&&d.prod===product&&/^[a-f0-9]{24}[.][a-f0-9]{64}$/.test(d.code)){
+ show('Доступ открыт. Код обновлений предназначен только для вас.');
+ button('Скачать APK',async()=>{guard();const r=await request(host+'/apk',d.code);if(!r.headers.get('content-type')?.includes('android.package-archive'))throw Error();const blob=await r.blob();guard();const link=document.createElement('a');link.download='Hronika-'+v.name+'.apk';link.href=URL.createObjectURL(blob);link.click();setTimeout(()=>URL.revokeObjectURL(link.href),60000)});
+ button('Скопировать код',async()=>{guard();await navigator.clipboard.writeText(d.code);s.textContent='Код скопирован. Вставьте его в «Обновления» в приложении.'});return}
+ if(d.access!==false||!p.available)throw Error();
+ if(d.pending){show('Платёж ожидает подтверждения. Если уже оплатили, проверьте статус.');
+ if(d.url){const url=new URL(d.url);if(url.protocol==='https:'&&/(^|\.)(yookassa|yoomoney)\.ru$/.test(url.hostname)&&!url.username&&!url.password&&!url.port)button('Продолжить оплату',()=>{guard();location.assign(url.href)})}
+ button('Проверить статус',()=>access());return}
+ if(buy||location.search.includes('return=1')){show('Оплата не подтверждена. Проверьте покупки в кабинете.');button('Проверить доступ',()=>access());return}
+ show('Покупка сохранится в вашем кабинете.');button('Купить за 100 ₽',()=>access(true))
+ }
+ await access()
+}
+window.addEventListener('storage',e=>{if(!e.key||e.key==='iigry-sess')location.reload()});window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});start().catch(offline)
+</script></html>
