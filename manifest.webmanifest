@@ -1,7 +1,7 @@
 {
- "name": "ИИгры онлайн",
- "short_name": "ИИгры",
- "description": "Браузерные игры и приложения, сделанные с нейросетями: симулятор инспектора ДПС, Пульсар, стратегии и головоломки. Без рекламы, играйте бесплатно.",
+ "name": "прИИложения",
+ "short_name": "прИИложения",
+ "description": "Составьте меню для кафе, озвучьте текст или расшифруйте речь прямо в браузере. Попробуйте приложения, сравните цены или опубликуйте свой проект.",
  "start_url": "/?app=1",
  "scope": "/",
  "display": "standalone",
@@ -56,48 +56,22 @@
  ],
  "shortcuts": [
   {
-   "name": "Жезл",
-   "short_name": "Жезл",
-   "description": "Симулятор инспектора ДПС",
-   "url": "/games/zhezl.html",
-   "icons": [
-    {
-     "src": "/og/zhezl.png",
-     "sizes": "512x512",
-     "type": "image/png"
-    }
-   ]
+   "name": "Приложения",
+   "url": "/#catalog"
   },
   {
-   "name": "Пульсар",
-   "short_name": "Пульсар",
-   "description": "Игра на реакцию под техно",
-   "url": "/games/pulsar.html",
-   "icons": [
-    {
-     "src": "/og/pulsar.png",
-     "sizes": "512x512",
-     "type": "image/png"
-    }
-   ]
+   "name": "Опубликовать проект",
+   "url": "/kak-opublikovat.html"
   },
   {
-   "name": "Жизнь с нуля",
-   "short_name": "Жизнь с нуля",
-   "description": "Симулятор выживания в городе",
-   "url": "/games/s-nulya.html",
-   "icons": [
-    {
-     "src": "/og/s-nulya.png",
-     "sizes": "512x512",
-     "type": "image/png"
-    }
-   ]
+   "name": "ИИгры",
+   "url": "/#games"
   }
  ],
  "categories": [
-  "games",
-  "entertainment"
+  "productivity",
+  "utilities",
+  "games"
  ],
  "dir": "ltr",
  "display_override": [
