@@ -59,8 +59,15 @@ input[type=range]{padding:0;accent-color:#E7BD52;height:42px;border:0;background
   <div class="tabs" role="tablist"><button class="tb" role="tab" id="t1" aria-selected="true">🔊 Текст → речь</button><button class="tb" role="tab" id="t2" aria-selected="false">🎙 Речь → текст</button></div>
 
   <section class="pane" id="p1" role="tabpanel" aria-labelledby="t1">
-    <div class="meta"><div class="row"><button class="b mini" id="import">Загрузить TXT</button><input id="txtFile" type="file" accept=".txt,.md,text/plain" hidden><button class="b mini" id="example">Пример</button></div><span id="stats"></span></div><textarea id="txt" translate="no" maxlength="20000" placeholder="Вставьте или напишите текст, который нужно озвучить…" aria-label="Текст для озвучки"></textarea>
-    <div class="row">
+    <style>
+.oz .speaker{width:128px;max-width:100%;font-size:.9rem}.oz .tools{display:grid;gap:12px}
+.oz .tools textarea{min-height:180px}.oz #accentHint{font-size:.86rem}
+.oz .toolrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.oz .toolrow .b{flex:1 1 auto}
+</style><div class="meta"><div class="row"><button class="b mini" id="import">Загрузить TXT</button><input id="txtFile" type="file" accept=".txt,.md,text/plain" hidden><button class="b mini" id="example">Пример</button></div><span id="stats"></span></div><textarea id="txt" translate="no" maxlength="20000" placeholder="Вставьте или напишите текст, который нужно озвучить…" aria-label="Текст для озвучки"></textarea>
+    <div class="row"><label class="f"><span>Манера чтения</span><select id="mood"><option value="plain">Обычная</option><option value="calm">Спокойная</option><option value="lively">Бодрая</option><option value="news">Дикторская</option><option value="story">Рассказ</option></select></label><button class="b" id="stress">Поставить ударение</button></div>
+<p class="mu" id="accentHint">Для русского WAV выделите гласную и нажмите «Поставить ударение». Манера чтения управляет темпом и паузами.</p>
+<div class="row">
       <label class="f"><span>Язык чтения</span><select id="readLang"></select></label><label class="f"><span>Голос</span><select id="voice" translate="no"></select></label>
       <label class="f"><span>Скорость: <b id="rv">1.0</b></span><input type="range" id="rate" min="0.5" max="2" step="0.1" value="1"></label>
       <label class="f"><span>Высота: <b id="pv">1.0</b></span><input type="range" id="pitch" min="0.5" max="2" step="0.1" value="1"></label>
@@ -100,13 +107,24 @@ input[type=range]{padding:0;accent-color:#E7BD52;height:42px;border:0;background
 <input type="file" id="file" translate="no" aria-label="Аудиозапись" accept="audio/*,.wav,.mp3,.m4a,.ogg,.webm,.flac,.opus">
 <audio controls hidden id="source" preload="metadata"></audio>
 <label class="f"><span>Модель Whisper · загрузится при первом запуске</span><select id="model"><option value="tiny">Tiny · легче, около 55 МБ</option><option value="base">Base · более крупная модель, около 90 МБ</option></select></label>
+<label class="f"><span>Результат</span><select id="mode"><option value="transcribe">Текст на языке записи</option><option value="translate">Перевод на английский</option></select></label>
+<details><summary>Шум и собеседники</summary><div class="opts">
+<label><input type="checkbox" id="noise"> Ослабить гул и шум в паузах</label>
+<label><input type="checkbox" id="duo"> Разделить два голоса по звучанию · эксперимент</label>
+<p class="mu">Метки приблизительные. При похожих голосах и одновременной речи возможны ошибки. В редакторе можно вручную отметить до шести участников.</p></div></details>
 <div class="row"><button class="b gold" id="run">Расшифровать</button><button class="b" id="abort" hidden>Отменить</button></div>
 <p class="st" id="job" role="status"></p>
 <div id="exports" hidden><p class="mu">Для SRT и VTT исправьте фрагменты здесь. Для TXT используйте поле внизу.</p><details><summary>Прослушать и исправить фрагменты</summary><div id="cues" class="opts" translate="no"></div><button id="applyCues" class="b mini">Перенести исправления в текст</button></details><div class="row"><button class="b mini" id="srt">Скачать SRT</button><button class="b mini" id="vtt">Скачать VTT</button></div></div>
 </div>
 <div class="meta"><strong>Текст</strong><span id="words"></span></div><textarea id="out" translate="no" placeholder="Здесь появится расшифровка — её можно править вручную" aria-label="Расшифровка"></textarea>
     <div class="row"><button class="b gold" id="copy" type="button">Копировать</button><button class="b" id="save" type="button">Скачать TXT</button><button class="b" id="toTts" type="button">В озвучку</button><button class="b" id="clr" type="button">Очистить</button></div>
-    <div class="row"><button class="b mini" id="clean">Исправить пробелы и регистр</button><button class="b mini" id="undo" disabled>Отменить правку</button></div><p class="mu">Проверьте имена и числа на слух. Скачайте результат до закрытия страницы. На слабых устройствах начните с короткой записи и модели Tiny.</p></section></main><script type="importmap">{"imports":{"onnxruntime-web":"https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/esm/ort.min.js"}}</script>
+    <div class="row"><button class="b mini" id="clean">Исправить пробелы и регистр</button><button class="b mini" id="undo" disabled>Отменить правку</button></div><div class="tools"><div class="toolrow"><button class="b mini" id="filler">Убрать слова-паразиты</button><button class="b mini" id="brief">Составить конспект</button></div>
+<p class="mu">Очистка убирает паузы вроде «э-э», «как бы» и «так сказать». Проверьте смысл или отмените правку.</p>
+<div class="box" id="briefBox" hidden><h2>Конспект</h2><p class="mu">Подборка фраз из текста. После изменений составьте конспект заново.</p><textarea id="notes" translate="no" aria-label="Конспект"></textarea><div class="row"><button class="b mini" id="saveNotes">Скачать TXT</button><button class="b mini" id="readNotes">В озвучку</button></div></div>
+<details><summary>Перевод текста на устройстве</summary><div class="opts"><div class="row"><label class="f"><span>С языка</span><select id="from"></select></label><label class="f"><span>На язык</span><select id="target"></select></label></div>
+<p class="mu">Используется переводчик браузера. Может потребоваться загрузка языковой пары.</p>
+<button class="b" id="translate">Перевести текст или выделение</button><p class="st" id="trStatus" role="status"></p><div id="translation" hidden><textarea translate="no" id="translated" aria-label="Перевод"></textarea><div class="row"><button class="b" id="trRead">В озвучку</button><button class="b" id="trSave">Скачать TXT</button></div></div></div></details></div>
+<p class="mu">Проверьте имена и числа на слух. Скачайте результат до закрытия страницы. На слабых устройствах начните с короткой записи и модели Tiny.</p></section></main><script type="importmap">{"imports":{"onnxruntime-web":"https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/esm/ort.min.js"}}</script>
 <script>
 (()=>{
 "use strict";
@@ -198,7 +216,95 @@ $("play").onclick=()=>{
  }
  next()
 };
-let tts,session,wavURL,cancel=false;
+let ort,phon,config,model,modelId,output;
+const styles={plain:[1,1,1,180],calm:[.9,.9,.82,400],lively:[1.1,1.1,1.12,180],news:[1.1,1,.86,0],story:[.9,1,1.09,400]};
+$("mood").onchange=()=>{
+ const [rate,pitch,noise,gap]=styles[$("mood").value];
+ $("rate").value=rate;$("pitch").value=pitch;$("gap").value=gap;$("rate").oninput();$("pitch").oninput()
+};
+let selection=[];
+function remember(){selection=[txt.selectionStart,txt.selectionEnd]}
+for(const event of ["select","keyup","pointerup","blur","input"])txt.addEventListener(event,remember);
+$("stress").onclick=()=>{
+ let [a,b]=selection;
+ if(!Number.isInteger(a)){a=txt.selectionStart;b=txt.selectionEnd}
+ if(a===b){if(txt.value[a-1]==="\u0301"){a--;b--}a--;}
+ if(a<0||b-a!==1||!/[аеёиоуыэюя]/iu.test(txt.value[a])){say("accentHint","Выделите одну гласную или поставьте курсор после неё.");return}
+ let t=txt.value,l=a,r=b;
+ while(l>0&&/[а-яё\u0301]/iu.test(t[l-1]))l--;
+ while(r<t.length&&/[а-яё\u0301]/iu.test(t[r]))r++;
+ const left=t.slice(l,b).replace(/\u0301/g,""),ins=t[b]==="\u0301"?"":"\u0301";
+ txt.setRangeText(left+ins+t.slice(b,r).replace(/\u0301/g,""),l,r,"end");
+ txt.focus();txt.setSelectionRange(l+left.length+ins.length,l+left.length+ins.length);remember();stats();
+ say("accentHint",ins?"Ударение задано для русского WAV. Повторное нажатие снимает знак.":"Ударение снято.")
+};
+async function engine(v){
+ if(model&&modelId===v)return;
+ if(model){await model.release();model=null}
+ if(!phon){
+  const lib=await import("https://cdn.jsdelivr.net/npm/@mintplex-labs/piper-tts-web@1.0.4/dist/piper-o91UDS6e.js");
+  phon=await lib.createPiperPhonemize({print:s=>{output=JSON.parse(s).phoneme_ids},locateFile:n=>"https://cdn.jsdelivr.net/npm/@diffusionstudio/piper-wasm@1.0.0/build/piper_phonemize."+(n.endsWith(".wasm")?"wasm":"data")})
+ }
+ ort=ort||await import("onnxruntime-web");ort.env.wasm.numThreads=1;ort.env.wasm.wasmPaths="https://cdnjs.cloudflare.com/ajax/libs/onnxruntime-web/1.18.0/";
+ const path=tts.PATH_MAP[v];if(!path)throw Error("voice");
+ async function asset(ext){
+  const url=tts.HF_BASE+"/"+path+ext;
+  let cache;try{cache=await caches.open("dsa-voices-1");const hit=await cache.match(url);if(hit)return hit}catch{}
+  const res=await fetch(url);if(!res.ok)throw Error("model");
+  if(cache)try{await cache.put(url,res.clone())}catch{}
+  return res
+ }
+ config=await (await asset(".json")).json();
+ model=await ort.InferenceSession.create(await (await asset("")).arrayBuffer(),{executionProviders:["wasm"]});modelId=v
+}
+function idsOf(text){
+ output=null;
+ phon.callMain(["-l",config.espeak.voice,"--input",JSON.stringify([{text}]),"--espeak_data","/espeak-ng-data"]);
+ if(!output)throw Error("phonemes");return output
+}
+function stressed(text){
+ const raw=text.replace(/\u0301/g,"");
+ if(!text.includes("\u0301")||config.espeak.voice!=="ru")return idsOf(raw);
+ const p=config.phoneme_id_map,key=c=>p[c][0],vowels=new Set(Array.from("aeiouɑɐɒɔəɛɜɨɪʊʌɯɵɤæ").map(key));
+ const ids=idsOf(raw).filter(n=>n!==0);
+ let start=0;
+ for(const match of text.matchAll(/[а-яё]+́[а-яё]*/giu)){
+  const word=match[0].toLowerCase(),letters=Array.from(word).filter(c=>"аеёиоуыэюя".includes(c));
+  const target=Array.from(word.split("\u0301")[0]).filter(c=>"аеёиоуыэюя".includes(c)).length-1;
+  const tokens=idsOf(word.replace("\u0301","")).filter(n=>n>2);
+  const pos=ids.findIndex((n,i)=>i>=start&&tokens.every((x,j)=>ids[i+j]===x));
+  if(pos<0||tokens.filter(n=>vowels.has(n)).length!==letters.length||target<0){stressMiss=true;continue}
+  let idx=0;const next=[];
+  for(const n of tokens){
+   if(n===key("ˈ")||n===key("ˌ"))continue;
+   if(!vowels.has(n)){next.push(n);continue}
+   const c=letters[idx];
+   if(idx===target)next.push(key("ˈ"),key(({а:"ɑ",я:"ɑ",о:"o",ё:"o",е:"e",э:"ɛ",и:"i",ы:"ɨ",у:"u",ю:"u"})[c]));
+   else next.push(c==="о"||c==="а"?key("a"):n);
+   idx++
+  }
+  ids.splice(pos,tokens.length,...next);start=pos+next.length
+ }
+ return ids.flatMap(n=>n===2?[n]:[n,0])
+}
+function wavBlob(x,sr){
+ const b=new ArrayBuffer(44+x.length*2),d=new DataView(b);
+ for(const [i,t] of [[0,"RIFF"],[8,"WAVEfmt "],[36,"data"]])for(let j=0;j<t.length;j++)d.setUint8(i+j,t.charCodeAt(j));
+ for(const [k,v] of [[4,b.byteLength-8],[16,16],[24,sr],[28,sr*2],[40,b.byteLength-44]])d.setUint32(k,v,true);
+ for(const [k,v] of [[20,1],[22,1],[32,2],[34,16]])d.setUint16(k,v,true);
+ for(let j=0;j<x.length;j++)d.setInt16(44+2*j,Math.round(32767*Math.max(-1,Math.min(1,x[j]))),true);
+ return new Blob([b],{type:"audio/wav"})
+}
+let stressMiss=false;
+async function speakWav(text,style){
+ const ids=stressed(text),[speed,,expression]=styles[style],cfg=config.inference;
+ const T=ort.Tensor;
+ const data={input:new T("int64",ids,[1,ids.length]),input_lengths:new T("int64",[ids.length],[1]),scales:new T("float32",[cfg.noise_scale*expression,cfg.length_scale/speed,cfg.noise_w*expression],[3])};
+ if(model.inputNames.includes("sid"))data.sid=new T("int64",[0],[1]);
+ const result=await model.run(data);return wavBlob(result.output.data,config.audio.sample_rate)
+}
+
+let tts,wavURL,cancel=false;
 $("cancelW").onclick=()=>{cancel=true;say("ns","Остановка после текущего фрагмента…")};
 async function wavJoin(blobs,items){
  let head,len=0;const data=[];
@@ -220,22 +326,19 @@ $("mk").onclick=async()=>{
  try{
   say("ns","Подготовка голоса…");
   tts=tts||await import("https://cdn.jsdelivr.net/npm/@mintplex-labs/piper-tts-web@1.0.4/dist/piper-tts-web.js");
-  if(!session||session.voiceId!==v){
-   tts.TtsSession._instance=null;
-   session=new tts.TtsSession({voiceId:v,progress:p=>{if(!cancel&&p.total)say("ns","Загрузка голоса · "+Math.round(p.loaded/p.total*100)+"%")}});
-   await session.waitReady;
-  }
+  const style=$("mood").value;stressMiss=false;
+  await engine(v);
   const audio=[];
   for(const [i,item] of q.entries()){
    if(cancel)break;say("ns","Озвучиваю "+(i+1)+" из "+q.length);
-   audio.push(await session.predict(item.s));$("nbar").style.width=(i+1)*100/q.length+"%"
+   audio.push(await speakWav(item.s,style));$("nbar").style.width=(i+1)*100/q.length+"%"
   }
   if(cancel){say("ns","Создание отменено.");return}
   const wav=await wavJoin(audio,q);if(wavURL)URL.revokeObjectURL(wavURL);wavURL=URL.createObjectURL(wav);
   $("au").src=$("dl").href=wavURL;$("dl").hidden=$("au").hidden=false;
   $("dl").download=(text.slice(0,36).replace(/[^\p{L}\d]+/gu,"-")||"voice")+".wav";
-  say("ns","Готово · "+(wav.size/1048576).toFixed(2)+" МБ. Прослушайте перед скачиванием.")
- }catch(e){console.warn("Piper",e);session=null;say("ns","Не удалось создать WAV. Проверьте соединение и свободную память или выберите другой голос.")}
+  say("ns","Готово · "+(wav.size/1048576).toFixed(2)+" МБ. Прослушайте перед скачиванием."+(stressMiss?" Часть ударений не удалось применить.":""))
+ }catch(e){console.warn("Piper",e);say("ns","Не удалось создать WAV. Проверьте соединение и свободную память или выберите другой голос.")}
  finally{$("cancelW").hidden=true;$("mk").disabled=$("nv").disabled=$("run").disabled=false}
 };
 
@@ -264,6 +367,7 @@ function stopMic(){if(rec){$("mic").disabled=true;try{rec.stop()}catch{resetMic(
 if(!SR){$("mic").disabled=true;$("noRec").hidden=false}
 $("mic").onclick=()=>{
  if(rec){stopMic();return}
+ resultLang=$("from").value=$("lang").value;
  $("source").pause();$("au").pause();stopReading();
  const r=rec=new SR();r.lang=$("lang").value;r.continuous=true;r.interimResults=true;r.maxAlternatives=1;
  let finalIndex=0,failed=false;
@@ -287,16 +391,120 @@ function save(data,ext){
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data],{type:"text/plain;charset=utf-8"}));a.download="transcript."+ext;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
 }
 $("save").onclick=()=>{if(out.value)save(out.value,"txt")};
-$("toTts").onclick=()=>{const t=out.value.slice(out.selectionStart,out.selectionEnd)||out.value;if(t&&replaceText(t)){$("readLang").value=$("lang").value;fill();tab(1);txt.focus()}};
+function cueText(c){return c.text.trim()?(c.speaker?c.speaker+": ":"")+c.text.trim():""}
+$("filler").onclick=()=>{
+ const next=out.value.replace(/(?<![\p{L}\d-])(?:э{2,}|м{3,}|э(?:-э)+|м(?:-м)+|эм+|мм+|ну вот|как бы|так сказать|короче говоря)(?![\p{L}\d-])[, ]*/giu,"").replace(/,\s*,/g,",").replace(/(^|\n)[, ]+/g,"$1").replace(/,([.!?])/g,"$1");
+ if(next!==out.value&&next.trim())modify(tidy(next));else say("words","Нет подходящих вставок.")
+};
+function summary(text){
+ const items=[...new Set(text.split(/(?<=[.!?…])\s+|\n+/u).map(t=>t.trim()).filter(Boolean))].slice(0,2000);
+ const stop=new Set("когда чтобы если очень который этот поэтому только надо будет нужно было можем будет можно сегодня тогда потом потому that this with have from your will".split(" "));
+ const freq=new Map(),rows=items.map((s,i)=>{
+  const words=[...new Set(s.toLowerCase().match(/[\p{L}]{4,}/gu)||[])].filter(w=>!stop.has(w));
+  for(const w of words)freq.set(w,(freq.get(w)||0)+1);
+  return {s,i,words,action:/(?:^|\s)(нужно|поручили|надо|сделать|проверить|договорились|решили|срок|завтра|до \d|deadline|agreed|must)(?:\s|[.,:]|$)/i.test(s)}
+ });
+ for(const r of rows)r.score=r.words.reduce((n,w)=>n+Math.log(1+freq.get(w)),0)/Math.sqrt(1+r.words.length)+(r.i===0?.8:0);
+ const actions=rows.filter(r=>r.action).slice(0,5),main=rows.filter(r=>!actions.includes(r)).sort((a,b)=>b.score-a.score).slice(0,5).sort((a,b)=>a.i-b.i);
+ return [["Главные фразы",main],["Возможные задачи и решения",actions]].filter(([,arr])=>arr.length).map(([title,arr])=>title+"\n"+arr.map(r=>"• "+r.s).join("\n")).join("\n\n")
+}
+$("brief").onclick=()=>{if(!out.value.trim()){say("words","Сначала добавьте текст.");return}
+ $("notes").value=summary(out.value);$("briefBox").hidden=false;$("briefBox").scrollIntoView({block:"nearest"})};
+$("saveNotes").onclick=()=>save($("notes").value,"txt");
+function readAs(t,lang){
+ if(!t.trim()||!replaceText(t))return;
+ $("readLang").value=lang;fill();
+ if(lang.startsWith("en"))$("nv").value="en_US-hfc_female-medium";
+ else if(lang.startsWith("ru")&&!$("nv").value.startsWith("ru"))$("nv").value="ru_RU-irina-medium";
+ tab(1);txt.focus();txt.scrollIntoView({block:"center"})
+}
+let resultLang="";
+$("readNotes").onclick=()=>readAs($("notes").value,resultLang||$("lang").value);
+$("toTts").onclick=()=>readAs(out.value.slice(out.selectionStart,out.selectionEnd)||out.value,resultLang||$("lang").value);
+$("target").innerHTML=$("lang").innerHTML;$("target").value="en-US";
+$("from").innerHTML=$("lang").innerHTML;
+if(!("Translator" in window)){$("translate").disabled=true;say("trStatus","Встроенный перевод текста недоступен. Для аудио выберите «Перевод на английский» в настройках записи.")}
+$("translate").onclick=async()=>{
+ const source=out.value.slice(out.selectionStart,out.selectionEnd)||out.value;
+ if(!source.trim()){say("trStatus","Добавьте текст.");return}
+ const sourceLanguage=$("from").value.slice(0,2),targetLanguage=$("target").value.slice(0,2);
+ if(sourceLanguage===targetLanguage){say("trStatus","Выберите разные языки.");return}
+ let client;$("translate").disabled=true;
+ try{
+  say("trStatus","Подготовка языковой пары…");
+  client=await Translator.create({sourceLanguage,targetLanguage});
+  const result=[];
+  for(const item of parts(source)){result.push(await client.translate(item.s))}
+  $("translated").value=result.join(" ");$("translation").hidden=false;
+  $("translated").dataset.lang=targetLanguage==="en"?"en-US":Array.from($("target").options).find(o=>o.value.startsWith(targetLanguage)).value;
+  say("trStatus","Проверьте перевод перед озвучкой.")
+ }catch{say("trStatus","Не удалось загрузить эту языковую пару. Попробуйте другой язык.")}finally{client?.destroy();$("translate").disabled=false}
+};
+$("trRead").onclick=()=>readAs($("translated").value,$("translated").dataset.lang);
+$("trSave").onclick=()=>save($("translated").value,"txt");
+
 async function transcriber(){
- self.onmessage=async({data:{audio,lang,model}})=>{
+ self.onmessage=async({data:{audio,lang,model,translateAudio,duo,denoise}})=>{
   try{
    const {pipeline,env}=await import("https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2/dist/transformers.min.js");
    env.allowLocalModels=false;env.backends.onnx.wasm.numThreads=1;
+
+   function filterNoise(x){
+    // Remove low-frequency rumble, then attenuate quiet gaps with a smooth gain curve.
+    let prev=0,y=0;const energy=[];
+    for(let i=0;i<x.length;i+=320){
+     let sum=0;
+     for(let j=i;j<Math.min(i+320,x.length);j++){
+      y=.97*(y+x[j]-prev);prev=x[j];x[j]=y;sum+=y*y
+     }
+     energy.push(Math.sqrt(sum/320))
+    }
+    const sorted=energy.slice().sort((a,b)=>a-b),threshold=Math.min(sorted[Math.floor(.15*sorted.length)]*2.2,sorted[Math.floor(.9*sorted.length)]*.25);
+    let g=1;
+    energy.forEach((v,k)=>{
+     const peak=Math.max(v,energy[k-1]||0,energy[k+1]||0);
+     const target=threshold?Math.min(1,.2+.8*peak/threshold):1;
+     for(let j=k*320;j<Math.min(k*320+320,x.length);j++){g+=(target-g)*(target>g?.025:.002);x[j]*=g}
+    })
+   }
+   function separate(x,chunks){
+    // Approximate vocal pitch and spectral tilt per segment. No identity matching.
+    const rows=[];
+    for(const c of chunks){
+     const a=Math.round((c.timestamp[0]||0)*16000),b=Math.min(x.length,(c.timestamp[1]??x.length/16000)*16000);
+     const frames=[];
+     for(let j=a;j+800<b;j+=Math.max(800,Math.floor((b-a)/60))){
+      let energy=0,tilt=0;
+      for(let k=0;k<560;k+=4){energy+=x[j+k]**2;tilt+=(x[j+k]-x[j+k+1])**2}
+      if(energy<.001)continue;
+      let best=.52,lag=0;
+      for(let l=48;l<=232;l+=4){
+       let cross=0,power=0;
+       for(let k=0;k<560;k+=4){cross+=x[j+k]*x[j+k+l];power+=x[j+k+l]**2}
+       const score=cross/Math.sqrt(energy*power+1e-14)-l*.00035;
+       if(score>best){best=score;lag=l}
+      }
+      if(lag)frames.push([Math.log(16000/lag),Math.log(.001+tilt/energy)*.14])
+     }
+     if(frames.length>=3)rows.push({c,f:[0,1].map(i=>frames.map(z=>z[i]).sort((a,b)=>a-b)[Math.floor(frames.length/2)])})
+    }
+    if(rows.length<2)return;
+    const dist=(x,y)=>(x[0]-y[0])**2+(x[1]-y[1])**2;
+    let a=rows[0].f,b=rows.reduce((u,v)=>dist(a,u.f)>dist(a,v.f)?u:v).f;
+    for(let i=0;i<8;i++){
+     const groups=[[],[]];for(const row of rows){row.group=dist(row.f,a)<=dist(row.f,b)?0:1;groups[row.group].push(row.f)}
+     if(groups.some(g=>!g.length))return;
+     [a,b]=groups.map(g=>[0,1].map(j=>g.reduce((n,f)=>n+f[j],0)/g.length))
+    }
+    if(dist(a,b)<.035)return;
+    for(const row of rows)row.c.speaker=row.group===rows[0].group?"А":"Б"
+   }
+   if(denoise)filterNoise(audio);
+
    const pipe=await pipeline("automatic-speech-recognition","Xenova/whisper-"+model,{quantized:true,progress_callback:p=>{if(p.status==="progress"&&p.total)postMessage({msg:"Загрузка компонента · "+Math.round(p.progress)+"%"})}});
    postMessage({msg:"Распознаю запись. Не закрывайте вкладку."});
-   const result=await pipe(audio,{language:lang,task:"transcribe",return_timestamps:true,chunk_length_s:28,stride_length_s:4});
-   postMessage({result});
+   const result=await pipe(audio,{language:lang,task:translateAudio?"translate":"transcribe",return_timestamps:true,chunk_length_s:28,stride_length_s:4});
+   if(duo)separate(audio,result.chunks||[]);postMessage({result});
   }catch(e){postMessage({error:String(e)})}
  }
 }
@@ -319,11 +527,14 @@ function renderCues(){
   };
   input.value=c.text;input.rows=2;input.className="cue";input.setAttribute("aria-label","Текст фрагмента "+(i+1));
   input.oninput=()=>{c.text=input.value};
-  row.append(btn,input);host.append(row)
+  const speaker=document.createElement("select");speaker.className="speaker";speaker.setAttribute("aria-label","Говорящий "+(i+1));
+  for(const name of ["","А","Б","В","Г","Д","Е"])speaker.add(new Option(name?"Голос "+name:"Без метки",name));
+  speaker.value=c.speaker||"";speaker.onchange=()=>c.speaker=speaker.value;
+  row.append(btn,speaker,input);host.append(row)
  }
 }
 $("applyCues").onclick=()=>{
- const next=cues.map(c=>c.text.trim()).filter(Boolean).join(" ");
+ const next=cues.map(cueText).filter(Boolean).join(cues.some(c=>c.speaker)?"\n":" ");
  if(!next){say("job","Заполните хотя бы одну строку.");return}
  if(out.value.endsWith(originalText)&&originalText)modify(out.value.slice(0,-originalText.length)+next);
  else if(confirm("Заменить весь текст внизу исправленными фрагментами?"))modify(next);
@@ -334,7 +545,7 @@ $("applyCues").onclick=()=>{
 function finish(t,msg){
  if(task!==t)return;
  t.worker?.terminate();if(t.url)URL.revokeObjectURL(t.url);task=null;
- for(const k of ["run","model","file","lang","mk","record"])$(k).disabled=false;
+ for(const k of ["run","model","file","lang","mk","record","mode","noise","duo"])$(k).disabled=false;
  $("abort").hidden=true;$("mic").disabled=!SR;say("job",msg)
 }
 $("abort").onclick=()=>{if(task)finish(task,"Отменено. Текст сохранён в поле ниже.")};
@@ -394,8 +605,8 @@ $("run").onclick=async()=>{
  if(player.duration>900&&Number.isFinite(player.duration)){say("job","Разделите запись на части до 15 минут.");return}
  if(cues.length&&!confirm("Заменить текущую разбивку на субтитры?"))return;
  if(out.value.trim()&&!confirm("Добавить расшифровку в конец текущего текста?"))return;
- const t=task={};player.pause();stopReading();
- for(const k of ["run","model","file","lang","mic","mk","record"])$(k).disabled=true;
+ const translateAudio=$("mode").value==="translate",duo=$("duo").checked,denoise=$("noise").checked,sourceLang=$("lang").value;const t=task={};player.pause();stopReading();
+ for(const k of ["run","model","file","lang","mic","mk","record","mode","noise","duo"])$(k).disabled=true;
  $("abort").hidden=false;say("job","Подготовка записи…");
  try{
   const ctx=new OfflineAudioContext(1,1,16000),buf=await ctx.decodeAudioData(await f.arrayBuffer());
@@ -421,17 +632,18 @@ $("run").onclick=async()=>{
    const a=r.chunks||[];cues=[];
    a.forEach((v,i)=>{
     const start=Math.max(cues.at(-1)?.end||0,v.timestamp?.[0]??0),end=Math.min(duration,v.timestamp?.[1]??a[i+1]?.timestamp?.[0]??duration);
-    if(end-start>.001&&v.text.trim())cues.push({start,end,text:v.text.trim()})
+    if(end-start>.001&&v.text.trim())cues.push({start,end,text:v.text.trim(),speaker:v.speaker||""})
    });
-   $("exports").hidden=!cues.length;const prev=out.value;append(r.text.trim(),true);originalText=out.value.slice(prev.length).trimStart();renderCues();finish(t,"Готово. Расшифровка добавлена ниже.")
+   $("exports").hidden=!cues.length;const prev=out.value;resultLang=translateAudio?"en-US":sourceLang;$("from").value=resultLang;
+   append(cues.some(c=>c.speaker)?cues.map(cueText).join("\n"):r.text.trim(),true);originalText=out.value.slice(prev.length).trimStart();renderCues();finish(t,(translateAudio?"Перевод":"Расшифровка")+" добавлен"+(translateAudio?"":"а")+" ниже."+(duo?(cues.some(c=>c.speaker)?" Проверьте метки голосов.":" Голоса не разделены. Задайте метки вручную."):""))
   };
-  w.postMessage({audio:x,lang:({be:"belarusian",kk:"kazakh",uk:"ukrainian"})[$("lang").value.slice(0,2)]||$("lang").value.slice(0,2),model:$("model").value},[x.buffer])
+  w.postMessage({audio:x,translateAudio,duo,denoise,lang:({be:"belarusian",kk:"kazakh",uk:"ukrainian"})[$("lang").value.slice(0,2)]||$("lang").value.slice(0,2),model:$("model").value},[x.buffer])
  }catch(e){finish(t,e.message?.startsWith("Разделите")||e.message?.startsWith("Запись")?e.message:"Не удалось открыть аудио. Попробуйте WAV или MP3.")}
 };
 for(const ext of ["srt","vtt"])$(ext).onclick=()=>{
  if(!cues.some(c=>c.text.trim())){say("job","Укажите текст субтитров.");return}
  const time=v=>new Date(Math.round(v*1000)).toISOString().slice(11,23).replace(".",ext==="srt"?",":".");
- save((ext==="vtt"?"WEBVTT\n\n":"")+cues.filter(c=>c.text.trim()).map((c,i)=>(i+1)+"\n"+time(c.start)+" --> "+time(c.end)+"\n"+c.text.replace(/\s+/g," ").replace(/-->/g,"→")).join("\n\n")+"\n",ext)
+ save((ext==="vtt"?"WEBVTT\n\n":"")+cues.filter(c=>c.text.trim()).map((c,i)=>(i+1)+"\n"+time(c.start)+" --> "+time(c.end)+"\n"+cueText(c).replace(/\s+/g," ").replace(/-->/g,"→")).join("\n\n")+"\n",ext)
 };
 window.addEventListener("pagehide",()=>{endLocal();stopReading();stopMic();cancel=true;if(task)finish(task,"Обработка остановлена.")});stats()
 })();
