@@ -2,7 +2,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://smartcaptcha.cloud.yandex.ru https://smartcaptcha.yandexcloud.net https://mc.yandex.ru https://mc.yandex.com https://yastatic.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://smartcaptcha.cloud.yandex.ru https://smartcaptcha.yandexcloud.net; font-src https://fonts.gstatic.com; img-src 'self' data: https://smartcaptcha.cloud.yandex.ru https://smartcaptcha.yandexcloud.net https://mc.yandex.ru https://mc.yandex.com; connect-src 'self' https://functions.yandexcloud.net https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://huggingface.co https://*.huggingface.co https://*.hf.co data: blob: https://smartcaptcha.cloud.yandex.ru https://smartcaptcha.yandexcloud.net https://mc.yandex.ru https://mc.yandex.com; frame-src https://smartcaptcha.cloud.yandex.ru https://smartcaptcha.yandexcloud.net https://mc.yandex.ru https://mc.yandex.com; worker-src 'self' blob:; media-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#0B0A0E">
 <link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="icon" type="image/png" sizes="120x120" href="/favicon-120.png">
-<style>*{box-sizing:border-box}html,body{margin:0}[hidden]{display:none!important}</style><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-192.png"><title>Озвучка текста и расшифровка речи онлайн бесплатно | прИИложения</title><meta name="description" content="Озвучка текста нейросетевым голосом и перевод речи в текст прямо в браузере, без регистрации. Можно скачать аудио."><meta property="og:title" content="Озвучка текста и расшифровка речи онлайн бесплатно | прИИложения"><meta property="og:description" content="Озвучка текста нейросетевым голосом и перевод речи в текст прямо в браузере, без регистрации. Можно скачать аудио."><meta property="og:image" content="https://dsaskarov.github.io/icon-512.png"><meta name="twitter:card" content="summary_large_image"><link rel="canonical" href="https://dsaskarov.github.io/ozvuchka.html"><meta property="og:url" content="https://dsaskarov.github.io/ozvuchka.html"><meta property="og:type" content="website"><meta property="og:site_name" content="прИИложения"><meta property="og:locale" content="ru_RU"></head><body>
+<style>*{box-sizing:border-box}html,body{margin:0}[hidden]{display:none!important}</style><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-192.png"><title>Озвучка текста и расшифровка речи онлайн бесплатно | прИИложения</title><meta name="description" content="Чтение голосом устройства и расшифровка речи бесплатно. Сравните готовые примеры дикторской озвучки."><meta property="og:title" content="Озвучка текста и расшифровка речи онлайн бесплатно | прИИложения"><meta property="og:description" content="Чтение голосом устройства и расшифровка речи бесплатно. Сравните готовые примеры дикторской озвучки."><meta property="og:image" content="https://dsaskarov.github.io/icon-512.png"><meta name="twitter:card" content="summary_large_image"><link rel="canonical" href="https://dsaskarov.github.io/ozvuchka.html"><meta property="og:url" content="https://dsaskarov.github.io/ozvuchka.html"><meta property="og:type" content="website"><meta property="og:site_name" content="прИИложения"><meta property="og:locale" content="ru_RU"></head><body>
 <style>
 :root{--bg:#0B0A0E;--card:#16141B;--line:rgba(255,255,255,.12);--fg:#F4F4F6;--mu:#B9B6C2;--gold:#E7BD52}
 body{margin:0;background:var(--bg);color:var(--fg);font-family:"Golos Text",system-ui,sans-serif}
@@ -55,7 +55,7 @@ input[type=range]{padding:0;accent-color:#E7BD52;height:42px;border:0;background
 @media(max-width:500px){.oz{padding-inline:10px}.oz .pane{padding:12px}.oz .b{font-size:.87rem;padding:8px 11px}.oz .row{gap:7px}.oz .box{padding:10px}}
 </style><main class="oz">
   <h1>Озвучка <b>и расшифровка</b></h1>
-  <p class="mu">Слушайте текст, создавайте WAV и превращайте записи в заметки или субтитры. Без регистрации.</p>
+  <p class="mu">Бесплатно читайте текст голосом устройства и превращайте записи в заметки или субтитры.</p>
   <div class="tabs" role="tablist"><button class="tb" role="tab" id="t1" aria-selected="true">🔊 Текст → речь</button><button class="tb" role="tab" id="t2" aria-selected="false">🎙 Речь → текст</button></div>
 
   <section class="pane" id="p1" role="tabpanel" aria-labelledby="t1">
@@ -65,10 +65,10 @@ input[type=range]{padding:0;accent-color:#E7BD52;height:42px;border:0;background
 .oz .toolrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .oz .toolrow .b{flex:1 1 auto}
 </style><div class="meta"><div class="row"><button class="b mini" id="import">Загрузить TXT</button><input id="txtFile" type="file" accept=".txt,.md,text/plain" hidden><button class="b mini" id="example">Пример</button></div><span id="stats"></span></div><textarea id="txt" translate="no" maxlength="20000" placeholder="Вставьте или напишите текст, который нужно озвучить…" aria-label="Текст для озвучки"></textarea>
-    <div class="row"><label class="f"><span>Манера чтения</span><select id="mood"><option value="plain">Обычная</option><option value="calm">Спокойная</option><option value="lively">Бодрая</option><option value="news">Дикторская</option><option value="story">Рассказ</option></select></label><button class="b" id="stress">Поставить ударение</button></div>
-<p class="mu" id="accentHint">Для русского WAV выделите гласную и нажмите «Поставить ударение». Манера чтения управляет темпом и паузами.</p>
+    <div class="row"><label class="f"><span>Манера чтения</span><select id="mood"><option value="plain">Обычная</option><option value="calm">Спокойная</option><option value="lively">Бодрая</option><option value="story">Рассказ</option></select></label><button class="b" id="stress">Поставить ударение</button></div>
+<p class="mu" id="accentHint">Поддержка ударений зависит от голоса устройства. Манера чтения управляет темпом и паузами.</p>
 <div class="row">
-      <label class="f"><span>Язык чтения</span><select id="readLang"></select></label><label class="f"><span>Голос</span><select id="voice" translate="no"></select></label>
+      <label class="f"><span>Язык чтения</span><select id="readLang"></select></label><label class="f"><span>Голос устройства</span><select id="voice" translate="no"></select></label>
       <label class="f"><span>Скорость: <b id="rv">1.0</b></span><input type="range" id="rate" min="0.5" max="2" step="0.1" value="1"></label>
       <label class="f"><span>Высота: <b id="pv">1.0</b></span><input type="range" id="pitch" min="0.5" max="2" step="0.1" value="1"></label>
     </div>
@@ -79,21 +79,34 @@ input[type=range]{padding:0;accent-color:#E7BD52;height:42px;border:0;background
 <label><input id="links" type="checkbox"> Пропускать ссылки</label>
 <label class="f wide"><span>Словарь произношения · одна замена в строке</span><textarea id="dict" maxlength="2000" translate="no" placeholder="DSA = Ди Эс Эй&#10;ИИ = искусственный интеллект"></textarea></label>
 <button class="b mini" id="preview">Проверить текст перед чтением</button><div id="sample" translate="no" hidden></div></div></details>
-<p class="mu">Можно выделить отрывок для чтения или создания WAV. Скорость, высота и громкость действуют на голос устройства.</p><div class="prog" aria-hidden="true"><i id="bar"></i></div>
-    <div class="row bigrow"><button class="b gold" id="play" type="button">▶ Слушать</button><button class="b" id="pause" type="button" disabled>Пауза</button><button class="b" id="stop" type="button" disabled>Стоп</button></div>
+<p class="mu">Можно выделить отрывок для чтения. Скорость, высота и громкость действуют на голос устройства.</p><div class="prog" aria-hidden="true"><i id="bar"></i></div>
+    <div class="row bigrow"><button class="b gold" id="play" type="button">▶ Читать бесплатно</button><button class="b" id="pause" type="button" disabled>Пауза</button><button class="b" id="stop" type="button" disabled>Стоп</button></div>
     <p class="st" id="s1" aria-live="polite"></p>
-    <div class="neuro">
-      <h2 style="margin:6px 0 0;font:800 1.15rem Rubik,system-ui,sans-serif">🎧 Аудиофайл нейроголосом</h2>
-      <p class="mu">Создаёт настоящий звуковой файл, который можно скачать и отправить. Бесплатно: нейросеть работает прямо в вашем браузере. При первом запуске она скачает голос (около 90 МБ с модулями), дальше — быстро.</p>
-      <div class="row"><label class="f"><span>Нейроголос</span><select id="nv"><option value="ru_RU-irina-medium">Ирина (женский)</option><option value="ru_RU-denis-medium">Денис (мужской)</option><option value="ru_RU-dmitri-medium">Дмитрий (мужской)</option><option value="ru_RU-ruslan-medium">Руслан (мужской)</option><option value="en_US-hfc_female-medium">English — female</option><option value="en_US-ryan-medium">English — male</option></select></label>
-        <button class="b gold" id="mk" type="button">Создать WAV</button><button class="b" id="cancelW" hidden>Остановить</button></div>
-      <div class="prog" aria-hidden="true"><i id="nbar"></i></div>
-      <p class="st" id="ns" aria-live="polite"></p>
-      <audio id="au" controls hidden style="width:100%"></audio>
-      <div class="row"><a class="b" id="dl" hidden download="ozvuchka.wav">⬇ Скачать WAV</a></div>
-      <p class="mu">Для WAV выберите голос на языке текста. Словарь и паузы применяются к файлу. До 5 000 знаков за раз.</p>
-    </div>
-    <p class="mu">Быстрое чтение использует службы устройства, некоторые из них работают через интернет. на телефонах и в Chrome обычно есть русские. Если голосов мало — в настройках устройства можно скачать новые (раздел «Синтез речи» или «Озвучивание»).</p>
+    <section class="neuro" id="pro" aria-labelledby="proName">
+<style>
+#pro{padding:clamp(12px,3vw,24px);margin-top:14px;border:1px solid #b8944d77;border-radius:20px;background:linear-gradient(120deg,#302431,#191720 76%);color:#fff3dc;gap:14px}
+#pro .lead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#pro h2{margin:0;font:800 1.24rem Rubik,system-ui,sans-serif}
+#pro .price{white-space:nowrap;color:#ffda8b;font-size:1.35rem}
+#pro .voices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:12px}
+#pro figure{display:grid;gap:10px;margin:0;padding:13px;border-radius:14px;background:#100e18aa;min-width:0}
+#pro audio{color-scheme:dark;display:block;width:100%;height:44px}
+#pro figcaption{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#pro p{margin:0;line-height:1.55;color:#dbd4cc}
+#pro .sampletext{padding-left:12px;border-left:2px solid #efc377;color:#fff4db}
+#pro a{color:#ffda8b}
+</style>
+<div class="lead"><h2 id="proName">Дикторская озвучка</h2><strong class="price">1 000 ₽</strong></div>
+<p>Послушайте один и тот же текст двумя голосами. Оба примера бесплатны.</p>
+<p class="sampletext" lang="ru" translate="no">Добро пожаловать в наш проект! Сегодня мы запускаем новый сервис. Выберите голос и послушайте, как он звучит.</p>
+<div class="voices">
+<figure><figcaption><b>Денис</b><small>00:09</small></figcaption><audio controls preload="none" aria-label="Пример озвучки Дениса" src="/clips/denis.mp3"></audio></figure>
+<figure><figcaption><b>Дмитрий</b><small>00:08</small></figcaption><audio controls preload="none" aria-label="Пример озвучки Дмитрия" src="/clips/dmitri.mp3"></audio></figure>
+</div>
+<p class="mu">Озвучка своего текста диктором будет доступна после запуска продаж. Оплата пока закрыта.</p>
+<small>Голоса Piper · <a href="https://huggingface.co/rhasspy/piper-voices/tree/main/ru/ru_RU/denis/medium">Денис</a> и <a href="https://huggingface.co/rhasspy/piper-voices/tree/main/ru/ru_RU/dmitri/medium">Дмитрий</a></small>
+</section>
+    <p class="mu">Быстрое чтение использует службы устройства, некоторые из них работают через интернет. На телефонах и в Chrome обычно есть русские. Если голосов мало — в настройках устройства можно скачать новые (раздел «Синтез речи» или «Озвучивание»).</p>
   </section>
 
   <section class="pane" id="p2" role="tabpanel" aria-labelledby="t2" hidden>
@@ -124,7 +137,7 @@ input[type=range]{padding:0;accent-color:#E7BD52;height:42px;border:0;background
 <details><summary>Перевод текста на устройстве</summary><div class="opts"><div class="row"><label class="f"><span>С языка</span><select id="from"></select></label><label class="f"><span>На язык</span><select id="target"></select></label></div>
 <p class="mu">Используется переводчик браузера. Может потребоваться загрузка языковой пары.</p>
 <button class="b" id="translate">Перевести текст или выделение</button><p class="st" id="trStatus" role="status"></p><div id="translation" hidden><textarea translate="no" id="translated" aria-label="Перевод"></textarea><div class="row"><button class="b" id="trRead">В озвучку</button><button class="b" id="trSave">Скачать TXT</button></div></div></div></details></div>
-<p class="mu">Проверьте имена и числа на слух. Скачайте результат до закрытия страницы. На слабых устройствах начните с короткой записи и модели Tiny.</p></section></main><script type="importmap">{"imports":{"onnxruntime-web":"https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/esm/ort.min.js"}}</script>
+<p class="mu">Проверьте имена и числа на слух. Скачайте результат до закрытия страницы. На слабых устройствах начните с короткой записи и модели Tiny.</p></section></main>
 <script>
 (()=>{
 "use strict";
@@ -132,12 +145,17 @@ const $=id=>document.getElementById(id), txt=$("txt"),out=$("out"),S=window.spee
 const say=(id,s)=>$(id).textContent=s;
 const demo="Добрый день! Сегодня мы проверяем, как работает озвучка. В Москве светит солнце. Завтра мы поедем на поезде в Санкт-Петербург.";
 const count=t=>(t.match(/[\p{L}\d]+/gu)||[]).length;
+const demos=Array.from(document.querySelectorAll("#pro audio"));
+function pauseExamples(){for(const audio of demos)audio.pause()}
+for(const audio of demos)audio.onplay=()=>{
+ stopReading();$("source").pause();for(const other of demos)if(other!==audio)other.pause()
+};
 function stats(){
  const n=count(txt.value);say("stats",txt.value.length+" / 20 000 · ≈ "+Math.ceil(n*60/145/+$("rate").value)+" с");
  say("words","Слов: "+count(out.value));$("sample").hidden=true;
 }
 function tab(n){
- if(n===1){stopMic();endLocal();$("source").pause()}else{stopReading();$("au").pause()}
+ if(n===1){stopMic();endLocal();$("source").pause()}else{stopReading();pauseExamples()}
  for(let i of [1,2]){$("t"+i).setAttribute("aria-selected",i===n);$("p"+i).hidden=i!==n}
 }
 for(let n of [1,2]){$("t"+n).onclick=()=>tab(n);$("t"+n).onkeydown=e=>{if(["ArrowLeft","ArrowRight"].includes(e.key)){tab(3-n);$("t"+(3-n)).focus()}}}
@@ -162,7 +180,7 @@ function fill(){
  for(let x of voices)v.add(new Option(x.name+(x.localService?" · устройство":" · сеть"),x.voiceURI));
  if(voices.some(x=>x.voiceURI===old))v.value=old;
 }
-$("readLang").onchange=fill;fill();if(S)S.onvoiceschanged=fill;else{$("play").disabled=true;say("s1","Чтение устройством недоступно. Попробуйте создать WAV.")}
+$("readLang").onchange=fill;fill();if(S)S.onvoiceschanged=fill;else{$("play").disabled=true;say("s1","Чтение устройством недоступно. Ниже можно послушать готовые примеры.")}
 const escapeRE=s=>s.replace(/[.*+?^\x24{}()|[\]\\]/g,"\\$&");
 function prepare(ru){
  let t=txt.value.slice(txt.selectionStart,txt.selectionEnd).trim()||txt.value.trim();
@@ -174,6 +192,11 @@ function prepare(ru){
   if(t.length>60000)throw Error("Слишком длинный текст после замен.");
  }
  if(ru&&$("norm").checked){
+  t=t.replace(/(?<![\p{L}\d])(\d{1,3}(?:[ \u00a0\u202f]\d{3})+)(?=\s*(?:₽|%|руб|км|кг|мин)(?!\p{L}))/giu,m=>m.replace(/\s/g,""))
+     .replace(/(?<![\p{L}\d])т\.\s*е\./giu,"то есть")
+     .replace(/(?<!\p{L})и\s+т\.\s*д\./giu,"и так далее")
+     .replace(/(?<!\p{L})и\s+т\.\s*п\./giu,"и тому подобное")
+     .replace(/(?<!\p{L})т\.\s*о\./giu,"таким образом");
   t=t.replace(/(?<!\p{L})т\.\s*е\./giu,"то есть").replace(/(?<!\p{L})т\.\s*д\./giu,"так далее").replace(/(?<!\p{L})т\.\s*к\./giu,"так как").replace(/(?<!\p{L})т\.\s*п\./giu,"тому подобное");
   const units={"₽":["рубль","рубля","рублей"],"руб":["рубль","рубля","рублей"],"%":["процент","процента","процентов"],"км":["километр","километра","километров"],"кг":["килограмм","килограмма","килограммов"],"мин":["минута","минуты","минут"]};
   t=t.replace(/(?<![\d.,])(\d+)[ \u00a0]*(₽|%|руб|км|кг|мин)(?!\p{L})/giu,(_,v,u)=>{const n=Number(v)%100,k=n%10;return v+" "+units[u.toLowerCase()][n>=11&&n<=14?2:k===1?0:k>=2&&k<=4?1:2]});
@@ -199,7 +222,7 @@ function stopReading(){runId++;clearTimeout(timer);paused=false;resumeNext=null;
 $("stop").onclick=()=>{stopReading();say("s1","Остановлено");$("bar").style.width="0"};
 $("pause").onclick=()=>{paused=!paused;say("pause",paused?"Продолжить":"Пауза");if(paused)S.pause();else{S.resume();if(resumeNext)resumeNext()}};
 $("play").onclick=()=>{
- stopReading();$("au").pause();$("source").pause();
+ stopReading();pauseExamples();$("source").pause();
  const id=runId,lang=$("readLang").value,voice=voices.find(x=>x.voiceURI===$("voice").value);
  let q;try{q=parts(prepare(lang==="ru-RU"))}catch(e){say("s1",e.message);return}
  let i=0;$("play").disabled=true;$("pause").disabled=$("stop").disabled=false;
@@ -216,8 +239,8 @@ $("play").onclick=()=>{
  }
  next()
 };
-let ort,phon,config,model,modelId,output;
-const styles={plain:[1,1,1,180],calm:[.9,.9,.82,400],lively:[1.1,1.1,1.12,180],news:[1.1,1,.86,0],story:[.9,1,1.09,400]};
+
+const styles={plain:[1,1,1,180],calm:[.9,.9,.82,400],lively:[1.1,1.1,1.12,180],story:[.9,1,1.09,400]};
 $("mood").onchange=()=>{
  const [rate,pitch,noise,gap]=styles[$("mood").value];
  $("rate").value=rate;$("pitch").value=pitch;$("gap").value=gap;$("rate").oninput();$("pitch").oninput()
@@ -236,112 +259,8 @@ $("stress").onclick=()=>{
  const left=t.slice(l,b).replace(/\u0301/g,""),ins=t[b]==="\u0301"?"":"\u0301";
  txt.setRangeText(left+ins+t.slice(b,r).replace(/\u0301/g,""),l,r,"end");
  txt.focus();txt.setSelectionRange(l+left.length+ins.length,l+left.length+ins.length);remember();stats();
- say("accentHint",ins?"Ударение задано для русского WAV. Повторное нажатие снимает знак.":"Ударение снято.")
+ say("accentHint",ins?"Ударение добавлено в текст. Повторное нажатие снимает знак.":"Ударение снято.")
 };
-async function engine(v){
- if(model&&modelId===v)return;
- if(model){await model.release();model=null}
- if(!phon){
-  const lib=await import("https://cdn.jsdelivr.net/npm/@mintplex-labs/piper-tts-web@1.0.4/dist/piper-o91UDS6e.js");
-  phon=await lib.createPiperPhonemize({print:s=>{output=JSON.parse(s).phoneme_ids},locateFile:n=>"https://cdn.jsdelivr.net/npm/@diffusionstudio/piper-wasm@1.0.0/build/piper_phonemize."+(n.endsWith(".wasm")?"wasm":"data")})
- }
- ort=ort||await import("onnxruntime-web");ort.env.wasm.numThreads=1;ort.env.wasm.wasmPaths="https://cdnjs.cloudflare.com/ajax/libs/onnxruntime-web/1.18.0/";
- const path=tts.PATH_MAP[v];if(!path)throw Error("voice");
- async function asset(ext){
-  const url=tts.HF_BASE+"/"+path+ext;
-  let cache;try{cache=await caches.open("dsa-voices-1");const hit=await cache.match(url);if(hit)return hit}catch{}
-  const res=await fetch(url);if(!res.ok)throw Error("model");
-  if(cache)try{await cache.put(url,res.clone())}catch{}
-  return res
- }
- config=await (await asset(".json")).json();
- model=await ort.InferenceSession.create(await (await asset("")).arrayBuffer(),{executionProviders:["wasm"]});modelId=v
-}
-function idsOf(text){
- output=null;
- phon.callMain(["-l",config.espeak.voice,"--input",JSON.stringify([{text}]),"--espeak_data","/espeak-ng-data"]);
- if(!output)throw Error("phonemes");return output
-}
-function stressed(text){
- const raw=text.replace(/\u0301/g,"");
- if(!text.includes("\u0301")||config.espeak.voice!=="ru")return idsOf(raw);
- const p=config.phoneme_id_map,key=c=>p[c][0],vowels=new Set(Array.from("aeiouɑɐɒɔəɛɜɨɪʊʌɯɵɤæ").map(key));
- const ids=idsOf(raw).filter(n=>n!==0);
- let start=0;
- for(const match of text.matchAll(/[а-яё]+́[а-яё]*/giu)){
-  const word=match[0].toLowerCase(),letters=Array.from(word).filter(c=>"аеёиоуыэюя".includes(c));
-  const target=Array.from(word.split("\u0301")[0]).filter(c=>"аеёиоуыэюя".includes(c)).length-1;
-  const tokens=idsOf(word.replace("\u0301","")).filter(n=>n>2);
-  const pos=ids.findIndex((n,i)=>i>=start&&tokens.every((x,j)=>ids[i+j]===x));
-  if(pos<0||tokens.filter(n=>vowels.has(n)).length!==letters.length||target<0){stressMiss=true;continue}
-  let idx=0;const next=[];
-  for(const n of tokens){
-   if(n===key("ˈ")||n===key("ˌ"))continue;
-   if(!vowels.has(n)){next.push(n);continue}
-   const c=letters[idx];
-   if(idx===target)next.push(key("ˈ"),key(({а:"ɑ",я:"ɑ",о:"o",ё:"o",е:"e",э:"ɛ",и:"i",ы:"ɨ",у:"u",ю:"u"})[c]));
-   else next.push(c==="о"||c==="а"?key("a"):n);
-   idx++
-  }
-  ids.splice(pos,tokens.length,...next);start=pos+next.length
- }
- return ids.flatMap(n=>n===2?[n]:[n,0])
-}
-function wavBlob(x,sr){
- const b=new ArrayBuffer(44+x.length*2),d=new DataView(b);
- for(const [i,t] of [[0,"RIFF"],[8,"WAVEfmt "],[36,"data"]])for(let j=0;j<t.length;j++)d.setUint8(i+j,t.charCodeAt(j));
- for(const [k,v] of [[4,b.byteLength-8],[16,16],[24,sr],[28,sr*2],[40,b.byteLength-44]])d.setUint32(k,v,true);
- for(const [k,v] of [[20,1],[22,1],[32,2],[34,16]])d.setUint16(k,v,true);
- for(let j=0;j<x.length;j++)d.setInt16(44+2*j,Math.round(32767*Math.max(-1,Math.min(1,x[j]))),true);
- return new Blob([b],{type:"audio/wav"})
-}
-let stressMiss=false;
-async function speakWav(text,style){
- const ids=stressed(text),[speed,,expression]=styles[style],cfg=config.inference;
- const T=ort.Tensor;
- const data={input:new T("int64",ids,[1,ids.length]),input_lengths:new T("int64",[ids.length],[1]),scales:new T("float32",[cfg.noise_scale*expression,cfg.length_scale/speed,cfg.noise_w*expression],[3])};
- if(model.inputNames.includes("sid"))data.sid=new T("int64",[0],[1]);
- const result=await model.run(data);return wavBlob(result.output.data,config.audio.sample_rate)
-}
-
-let tts,wavURL,cancel=false;
-$("cancelW").onclick=()=>{cancel=true;say("ns","Остановка после текущего фрагмента…")};
-async function wavJoin(blobs,items){
- let head,len=0;const data=[];
- for(const [i,blob] of blobs.entries()){
-  const b=await blob.arrayBuffer(),v=new DataView(b);
-  if(b.byteLength<44||v.getUint16(34,true)!==16||v.getUint16(22,true)!==1||v.getUint32(36)!==0x64617461)throw Error("Неверный формат WAV");
-  if(!head)head=new DataView(b.slice(0,44));
-  if(head.getUint32(24,true)!==v.getUint32(24,true))throw Error("Разные частоты звука");
-  data.push(b.slice(44));len+=b.byteLength-44;
-  if(i<blobs.length-1){const pause=new Int16Array(Math.round(v.getUint32(24,true)*items[i].gap/1000));data.push(pause);len+=pause.byteLength}
- }
- head.setUint32(4,36+len,true);head.setUint32(40,len,true);return new Blob([head.buffer,...data],{type:"audio/wav"})
-}
-$("mk").onclick=async()=>{
- const v=$("nv").value;let text;
- try{text=prepare(v.startsWith("ru"));if(text.length>5000)throw Error("Выделите фрагмент до 5 000 знаков.")}catch(e){say("ns",e.message);return}
- const q=parts(text);if(q.length>150){say("ns","Слишком много коротких фраз. Выделите часть текста.");return}
- stopReading();cancel=false;$("au").pause();$("mk").disabled=$("nv").disabled=$("run").disabled=true;$("cancelW").hidden=false;$("nbar").style.width="0%";
- try{
-  say("ns","Подготовка голоса…");
-  tts=tts||await import("https://cdn.jsdelivr.net/npm/@mintplex-labs/piper-tts-web@1.0.4/dist/piper-tts-web.js");
-  const style=$("mood").value;stressMiss=false;
-  await engine(v);
-  const audio=[];
-  for(const [i,item] of q.entries()){
-   if(cancel)break;say("ns","Озвучиваю "+(i+1)+" из "+q.length);
-   audio.push(await speakWav(item.s,style));$("nbar").style.width=(i+1)*100/q.length+"%"
-  }
-  if(cancel){say("ns","Создание отменено.");return}
-  const wav=await wavJoin(audio,q);if(wavURL)URL.revokeObjectURL(wavURL);wavURL=URL.createObjectURL(wav);
-  $("au").src=$("dl").href=wavURL;$("dl").hidden=$("au").hidden=false;
-  $("dl").download=(text.slice(0,36).replace(/[^\p{L}\d]+/gu,"-")||"voice")+".wav";
-  say("ns","Готово · "+(wav.size/1048576).toFixed(2)+" МБ. Прослушайте перед скачиванием."+(stressMiss?" Часть ударений не удалось применить.":""))
- }catch(e){console.warn("Piper",e);say("ns","Не удалось создать WAV. Проверьте соединение и свободную память или выберите другой голос.")}
- finally{$("cancelW").hidden=true;$("mk").disabled=$("nv").disabled=$("run").disabled=false}
-};
-
 let backup=null;
 function modify(text){backup=out.value;$("undo").disabled=false;out.value=text;stats()}
 function tidy(s){return s.replace(/[ \t]+/g," ").replace(/ +([.,!?;:])/g,"$1").replace(/(^|[.!?]\s+|\n+)(\p{Ll})/gu,(_,a,b)=>a+b.toUpperCase())}
@@ -368,7 +287,7 @@ if(!SR){$("mic").disabled=true;$("noRec").hidden=false}
 $("mic").onclick=()=>{
  if(rec){stopMic();return}
  resultLang=$("from").value=$("lang").value;
- $("source").pause();$("au").pause();stopReading();
+ $("source").pause();pauseExamples();stopReading();
  const r=rec=new SR();r.lang=$("lang").value;r.continuous=true;r.interimResults=true;r.maxAlternatives=1;
  let finalIndex=0,failed=false;
  r.onresult=e=>{
@@ -414,8 +333,6 @@ $("saveNotes").onclick=()=>save($("notes").value,"txt");
 function readAs(t,lang){
  if(!t.trim()||!replaceText(t))return;
  $("readLang").value=lang;fill();
- if(lang.startsWith("en"))$("nv").value="en_US-hfc_female-medium";
- else if(lang.startsWith("ru")&&!$("nv").value.startsWith("ru"))$("nv").value="ru_RU-irina-medium";
  tab(1);txt.focus();txt.scrollIntoView({block:"center"})
 }
 let resultLang="";
@@ -545,7 +462,7 @@ $("applyCues").onclick=()=>{
 function finish(t,msg){
  if(task!==t)return;
  t.worker?.terminate();if(t.url)URL.revokeObjectURL(t.url);task=null;
- for(const k of ["run","model","file","lang","mk","record","mode","noise","duo"])$(k).disabled=false;
+ for(const k of ["run","model","file","lang","record","mode","noise","duo"])$(k).disabled=false;
  $("abort").hidden=true;$("mic").disabled=!SR;say("job",msg)
 }
 $("abort").onclick=()=>{if(task)finish(task,"Отменено. Текст сохранён в поле ниже.")};
@@ -575,9 +492,9 @@ function attach(f){
 }
 button.onclick=async()=>{
  if(localRec){endLocal();return}
- if(rec||task||$("mk").disabled||waiting){say("job","Завершите текущую операцию.");return}
+ if(rec||task||waiting){say("job","Завершите текущую операцию.");return}
  if(recorded&&!confirm("Заменить предыдущую запись? Скачайте её, если хотите сохранить."))return;
- let stream;waiting=true;busyMic(true);say("job","Ожидаю разрешения на микрофон…");stopReading();$("source").pause();$("au").pause();
+ let stream;waiting=true;busyMic(true);say("job","Ожидаю разрешения на микрофон…");stopReading();$("source").pause();pauseExamples();
  try{
   stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true}});
   if(!waiting||document.hidden||$("p2").hidden){stream.getTracks().forEach(x=>x.stop());waiting=false;busyMic(false);say("job","Запись отменена.");return}
@@ -606,7 +523,7 @@ $("run").onclick=async()=>{
  if(cues.length&&!confirm("Заменить текущую разбивку на субтитры?"))return;
  if(out.value.trim()&&!confirm("Добавить расшифровку в конец текущего текста?"))return;
  const translateAudio=$("mode").value==="translate",duo=$("duo").checked,denoise=$("noise").checked,sourceLang=$("lang").value;const t=task={};player.pause();stopReading();
- for(const k of ["run","model","file","lang","mic","mk","record","mode","noise","duo"])$(k).disabled=true;
+ for(const k of ["run","model","file","lang","mic","record","mode","noise","duo"])$(k).disabled=true;
  $("abort").hidden=false;say("job","Подготовка записи…");
  try{
   const ctx=new OfflineAudioContext(1,1,16000),buf=await ctx.decodeAudioData(await f.arrayBuffer());
