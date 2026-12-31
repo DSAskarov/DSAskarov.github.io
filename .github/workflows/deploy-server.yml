@@ -119,14 +119,22 @@ jobs:
           env=os.environ
           def invoke(url, body=None):
               req=urllib.request.Request(url, data=json.dumps(body).encode() if body else None, headers={'Authorization':'Bearer '+env['IAM'],'Content-Type':'application/json'})
-              for delay in (15, 45, 90, None):
+              for delay in (15, 40, None):
                   try:
                       with urllib.request.urlopen(req,timeout=40) as r:
                           return json.load(r)
                   except urllib.error.HTTPError as ex:
-                      if ex.code != 503 or delay is None:
+                      rid=ex.headers.get("x-request-id","")
+                      if re.fullmatch(r"[a-zA-Z0-9-]{8,80}",rid): print("Yandex request ID",rid,flush=True)
+                      try:
+                          info=json.loads(ex.read(8192))
+                          reason=str(info.get("message","")).lower()
+                          hints=["unavailable","internal","permission denied","quota","runtime","billing","not found","resource exhausted","timeout","deadline","invalid argument","package","network","storage","conflict","service account","limit exceeded"]
+                          print("Operation" if not body else "CreateVersion","error category",[tag for tag in hints if tag in reason],flush=True)
+                      except (ValueError,AttributeError): pass
+                      if ex.code not in (500,502,503,504) or delay is None:
                           raise SystemExit('Cloud Functions HTTP '+str(ex.code))
-                      print('Cloud Functions HTTP 503, retry in',delay,'s',flush=True)
+                      print('Cloud Functions HTTP',ex.code,'retry in',delay,'s',flush=True)
                       time.sleep(delay)
           buf=io.BytesIO()
           with zipfile.ZipFile(buf,'w',zipfile.ZIP_DEFLATED) as z:
@@ -154,6 +162,7 @@ jobs:
           O="Origin: https://dsaskarov.github.io"; U="https://functions.yandexcloud.net/$FID"
           curl -fsS -H "$O" "$U?a=list&room=live" >/dev/null
           curl -fsS --retry 3 -H "$O" "$U?a=news" | jq -e '(.items | type == "array") and (.version | type == "number")'
+          curl -fsS --retry 3 -H "$O" "$U?a=voice" | jq -e '.prod == "voice-life" and .price == "1000.00" and .lifetime == true'
       - name: Подключение Telegram-бота
         if: github.event_name == 'workflow_dispatch'
         env: { TG: "${{ secrets.TG_BOT_TOKEN }}" }
