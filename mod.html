@@ -43,6 +43,50 @@ h2.fold .dot{width:10px;height:10px;border-radius:50%;background:#E7BD52;box-sha
 <p class="muted">Код выдаёт админ. Не пересылайте его никому: по нему вас видно в журнале действий. Сам код в браузере не сохраняется — после входа выдаётся временный пропуск на 12 часов.</p><p class="msg" id="lmsg"></p></section>
 <div id="app" hidden>
 <section class="card"><div class="row" style="justify-content:space-between"><p style="margin:0">Вы вошли как <b id="who"></b></p><button id="out">Выйти</button></div><p class="muted" id="can"></p><div class="row" style="margin-top:8px"><button id="bindAcc" hidden>Привязать мой аккаунт сайта (входить без кода)</button><button id="tgb">Подключить Telegram</button><span class="muted" id="tgm"></span></div></section>
+<section class="card" id="studio" hidden translate="no"><h2>Новости · визуальный редактор</h2>
+<style>
+#studio,#app,main{min-width:0}#studio{--accent:#f1c864;overflow-wrap:anywhere}
+#studio .stack{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+#studio .tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#studio .tools>*{min-width:0;max-width:100%}#studio label{display:grid;gap:5px;color:#c9c4d2;font-size:14px}
+#studio select,#studio input:not([type=checkbox]),#studio textarea{width:100%;font-size:16px}
+#studio textarea{padding:10px;border-radius:10px;resize:vertical;min-height:88px;font-family:inherit;color:white;background:#0f0e13;border:1px solid var(--line)}
+#studio button{min-height:42px;white-space:normal}#studio .spread{flex:1 1 155px}
+#studio .group{background:#100f15;border:1px solid #ffffff1f;border-radius:12px;padding:12px}
+#studio .numbers{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#studio .numbers input{padding:7px 3px}#studio input[type=range]{accent-color:var(--accent)}
+#desk{position:relative;overflow:hidden;min-width:0}#stage{transform-origin:top left;position:absolute;inset:0 auto auto 0;background:#191720;padding:14px;border:1px solid #ffffff2b;border-radius:12px}
+#stage h3{margin:0 0 10px;font-size:22px;line-height:1.2}#previewBody{white-space:pre-wrap;max-height:180px;overflow:auto;margin:10px 0 0}
+#studio #editStatus{color:var(--accent);margin:0}#studio #publishNews{background:var(--accent);color:#17131a}
+#studio [hidden]{display:none!important}
+@media(max-width:540px){#studio{padding:10px}#studio .group{padding:8px}#studio .numbers{grid-template-columns:1fr 1fr}}
+</style>
+<div class="stack">
+<div class="tools"><label class="spread">Публикации<select id="published"></select></label><button id="newPost">Новая</button></div>
+<label>Заголовок<input id="postt" maxlength="140"></label>
+<label>Текст новости<textarea id="postx" maxlength="12000" rows="5"></textarea></label>
+<div class="tools"><label class="spread">Рубрика<select id="postcat"><option value="site">Сайт и обновления</option><option value="games">Игры</option><option value="authors">Авторам</option><option value="events">Конкурсы и события</option></select></label><label><span><input type="checkbox" id="postimp"> Важно</span></label></div>
+<div class="tools"><button id="horizon">Шаблон «Горизонт»</button><label class="spread">Фон сцены<select id="posttheme"><option value="night">Ночь</option><option value="forest">Горы</option><option value="sunset">Закат</option><option value="sky">Небо</option></select></label></div>
+<div class="group stack">
+<div class="tools"><button data-width="320">320</button><button data-width="390">Телефон</button><button data-width="768">Планшет</button><button data-width="1100">ПК</button></div>
+<label><span id="deviceHint"></span><input type="range" min="280" max="1440" step="10" value="390" id="viewport"></label>
+<div id="desk"><div id="stage"><h3 id="previewTitle"></h3><div id="canvas"></div><p id="previewBody"></p></div></div>
+<div class="tools"><button id="tryIt">Проверить кнопки</button><button id="backStep" disabled>Отменить шаг</button></div>
+<p class="muted">Передвигайте элементы пальцем или мышью. Тяните за угол ↘ для изменения размера. Расстановка отдельная для каждой ширины сцены — до 559, 560–959 и от 960 px. Красный контур означает, что текст не помещается.</p>
+<div class="tools"><select class="spread" aria-label="Добавить элемент" id="addKind"><option value="text">Текст</option><option value="tag">Метка</option><option value="link">Кнопка</option><option value="break">Разрушаемые блоки</option></select><button id="addLayer">+ Добавить</button></div>
+<label>Выбранный элемент<select id="layers"></select></label>
+<div id="properties" class="stack" hidden>
+<label>Надпись<input id="objlabel" maxlength="240"></label>
+<div class="tools"><label class="spread">Тип<select id="objkind"><option value="text">Текст</option><option value="tag">Метка</option><option value="link">Кнопка</option><option value="break">Разрушаемые блоки</option></select></label>
+<label class="spread">Цвет<select id="objcolor"><option value="amber">Янтарь</option><option value="white">Белый</option><option value="mint">Мята</option><option value="red">Коралл</option></select></label>
+<label>Шрифт<select id="objsize"><option>14</option><option>18</option><option>24</option><option>32</option><option>42</option></select></label></div>
+<label id="urlBox">Куда перейти<select id="objtarget"><option value="minecraft">Горизонт</option><option value="portal">DSAProject</option><option value="catalog">прИИложения</option><option value="games">ИИгры</option><option value="authors">Авторам</option><option value="news">Новости</option><option value="voice">Озвучка</option></select></label>
+<div class="numbers"><label>Слева %<input type="number" step=".1" id="geox"></label><label>Сверху %<input type="number" step=".1" id="geoy"></label><label>Ширина %<input type="number" step=".1" id="geow"></label><label>Высота %<input type="number" step=".1" id="geoh"></label></div>
+<div class="tools"><button id="copyPositions">Расстановка на все экраны</button><button id="removeLayer">Убрать элемент</button></div></div></div>
+<div class="tools"><button id="localSave">Сохранить на устройстве</button><button id="localLoad">Открыть черновик</button></div>
+<div class="tools"><button id="publishNews" disabled>Опубликовать изменения</button><a id="viewPost" target="_blank" rel="noopener" hidden>Открыть новость ↗</a></div>
+<p id="editStatus" role="status"></p></div></section>
+
 <section class="card" id="secAll" hidden><h2>Входящие — нужен ответ</h2><div class="row"><button id="rall">Обновить</button><span class="muted" id="allSum"></span></div>
 <p class="muted">Здесь всё, что ждёт команду: срочное (жалобы и вызовы в чате) — сверху в красной рамке. Ответ на вызов в чате появится прямо в чате от имени команды; ответ на заявку увидит автор по номеру обращения.</p><div class="list" id="all" style="max-height:none"></div></section>
 <section class="card" id="secT" hidden><h2>Посещаемость</h2><div class="row"><button id="tU" class="main">Уникальные</button><button id="tV">Все просмотры</button><select id="tP" aria-label="Период"><option value="7">7 дней</option><option value="14" selected>14 дней</option><option value="30">30 дней</option></select></div>
@@ -64,7 +108,7 @@ h2.fold .dot{width:10px;height:10px;border-radius:50%;background:#E7BD52;box-sha
 <div class="list" id="mods"></div><div class="row" style="margin-top:10px"><button class="red" id="unban" hidden>Снять все баны</button></div></section>
 <section class="card" id="secLog"><h2>Журнал действий</h2><div class="list" id="log"></div></section>
 </div></main>
-<script>
+<script src="/news-studio.js?v=1"></script><script>
 const API="https://functions.yandexcloud.net/d4enbk0c6huhltqsm5av",$=id=>document.getElementById(id);
 // В браузере хранится только временный пропуск на 12 часов (не сам ключ). Флаг iigry-team — чтобы не считать визиты команды.
 const st={get(){try{return localStorage.getItem("iigry-mt")||""}catch(_){return""}},old(){try{const v=sessionStorage.getItem("iigry-mod")||localStorage.getItem("iigry-mod")||"";localStorage.removeItem("iigry-mod");sessionStorage.removeItem("iigry-mod");return v}catch(_){return""}},
@@ -78,6 +122,11 @@ const el=(tag,txt,cls)=>{const e=document.createElement(tag);if(txt!=null)e.text
 const btn=(t,cls,fn)=>{const b=el("button",t,cls);b.type="button";b.onclick=async()=>{b.disabled=true;try{await fn()}catch(e){alertBox(e.message)}b.disabled=false};return b};
 function alertBox(t){$("lmsg").textContent=t;const m=el("p",t,"msg");document.querySelector("main").prepend(m);setTimeout(()=>m.remove(),4000)}
 async function login(k,viaAcc){K=k;try{if(!/^ms\./.test(K)){const t=await call({op:"login"});K=t.token}try{$("key").value=""}catch(_){}const j=await call({op:"me"});ROLE=j.role;P=j.perms||[];$("who").textContent=j.name+" — "+j.title;$("can").textContent="Вам доступно: "+P.map(x=>DESC[x]).join(", ")+".";
+    $("studio").hidden=ROLE!=="admin";
+    if(ROLE==="admin"&&!$("studio").dataset.opened){
+     if(window.DsaNews){$("studio").dataset.opened="1";DsaNews.init(call,[{"id": "n001", "t": "Стройка началась: открываем черновик", "x": "Привет! Это первая запись на площадке — и сама площадка пока похожа на стройку с табличкой «Скоро будет красиво».\n\n@pic1\n\n## Что уже стоит\nКаталог, где у каждой игры видна цепочка доработок: кто начал и кто улучшил. Демо можно запустить до покупки. Авторам можно оставить чаевые. Есть светлая и тёмная темы — выбирайте под настроение.\n\n## Чего пока нет\nНастоящих проектов: в каталоге примеры, чтобы было видно, как всё устроено.\n\n## Кого ищем\nПервых авторов. Делаете игры с нейросетями или просто хотите попробовать — пишите @dsaskarov.", "cat": "site", "imp": null, "ts": 1792937000000}, {"id": "n005", "t": "Тест-драйв: новые игры и приложения", "x": "На «ИИграх» прибавилось во что поиграть. Всё это — в режиме тест-драйва: играйте, ломайте и рассказывайте, что понравилось, а что нет.\n\n## 🚓 Жезл: смена инспектора\nВы — инспектор ДПС. Останавливаете машины, сверяете права и номера, ловите угонщиков, разбираете аварии и гоняетесь за беглецами. Приказ дня, прокачка поста и больше двадцати чудаков за рулём: блогер в прямом эфире, депутат «Вы знаете, кто я?», таксист-философ, бабушка с рассадой и беспилотник, который требует QR-код вашего жезла.\n\n@pic1\n\nКаждое решение влияет на карьеру: честь у водителей и доверие начальства меняют реплики, зарплату, события смены и концовку. Всего концовок шесть — от «Легенды трассы» до «Уволен со скандалом».\n\n## 🔺 Пульсар\nИгра на реакцию под бассовое техно: продержитесь минуту на орбите сжимающейся звезды, чтобы открыть следующий уровень. Есть «Испытание дня» — одна карта для всех.\n\n## 🎒 Жизнь с нуля и 🌍 Континенты\nИстория о том, как подняться с лавки в парке, и лёгкая стратегия на гексах с захватом столиц.\n\n@pic2\n\n## 📲 Приложения\nКаждую игру можно установить отдельным приложением на Android или Windows — кнопки скачивания есть в карточке игры.\n\n## 💬 Обратная связь\nНашли баг, придумали персонажа или хотите новый режим — пишите в Telegram @dsaskarov. Лучшие идеи попадут в игры.", "cat": "site", "imp": true, "ts": 1793631522808}, {"id": "n003", "t": "Оплата заработала, а игр стало больше", "x": "За пару дней площадка заметно подросла. Рассказываю по порядку.\n\n## 💳 Оплата\nПолные версии игр можно купить картой или по СБП через ЮKassa. «Звёздный почтальон» — бесконечный космос и шесть секторов. «Быстрее нейросети» — история результатов и «Дуэль» для двоих на одном экране. Чек самозанятого пробивается сам сразу после оплаты.\n\n@pic1\n\n## 🎮 Новые игры\n«Кот на орбите» — три орбиты, рыба, магнит и молоко. «Ферма слов» — девять грядок, словарь и подсказки. «Оригами-блоки» — восемь листов-головоломок. И приложение «Меню за минуту».\n\n@pic2\n\n## 🐞 Старые игры подросли\nВ «Лови баги» — три уровня, от «Понедельника» до «Пятницы, 18:59», кофе, хотфиксы и серии ×3. В «Звёздном почтальоне» — плывущие планеты, марки и щит. В «Быстрее нейросети» — режимы «Ловушки» и «Серия» и звания.\n\n@pic3\n\n## 🛡 Безопасность\nЗащита от роботов, проверка каждого платежа на сервере, данные хранятся в России.\n\n@pic4\n\nПишите в обсуждения, что улучшить дальше, — всё читаю.", "cat": "site", "imp": false, "ts": 1793003879802}, {"id": "n002", "t": "Пилотный старт: тестируем вместе", "x": "Двери открыты для всех! Площадка работает в режиме пилотного теста — значит, можно трогать всё руками и ругать нас за найденные баги.\n\n@pic1\n\n## Во что поиграть\nТри игры с таблицами лидеров. Ник спросим один раз — он запомнится для всех игр и чата.\n\n## Где поболтать\nЖивой чат и обсуждения. А в «Коте на орбите» можно открыть дерево доработок и посмотреть, кто что улучшил в каждой версии.\n\n## Про проверку «не робот»\nОна появляется редко — так мы защищаемся от спама и ботов.\n\n## Нашли ошибку?\nНажмите «Сообщите нам» вверху страницы или напишите в чат. Каждое сообщение читаем сами, честно.", "cat": "site", "imp": true, "ts": 1792972000000}, {"id": "n004", "t": "Звёзды, оценки и звездопад", "x": "Свежая порция обновлений — на этот раз про то, как находить хорошие игры.\n\n## ⭐ Оценки\nОткройте карточку игры и поставьте от одной до пяти звёзд. Оценку можно поменять, если передумали.\n\n@pic1\n\n## 🔥 Сортировка каталога\nТеперь каталог умеет показывать самые популярные игры недели, самые играемые и лучшие по оценкам. Выбирайте в списке «Сортировка».\n\n## 🌠 Звездопад\nКогда сайт обновляется, вместо скучной таблички «Технические работы» теперь мини-игра: все, кто сейчас на сайте, ловят звёзды в общую копилку и машут друг другу смайликами.\n\n@pic2\n\n## 👤 Кабинет\nРазделы разложены по вкладкам, а редкие поля спрятаны в «Дополнительно».", "cat": "site", "imp": false, "ts": 1793548963290}])}
+     else $("editStatus").textContent="Перезагрузите страницу для получения редактора."
+    }
     $("login").hidden=true;$("app").hidden=false;$("secMsgs").hidden=!can("del");$("secScores").hidden=!can("score");$("adm").hidden=!can("mods");$("addBox").hidden=!can("team");$("unban").hidden=!can("unban");
     [...$("days").options].forEach(o=>{o.hidden=o.disabled=+o.value>j.ban});$("days").hidden=!can("ban");
     const ks=Object.keys(KIND).filter(k=>can("q:"+k));$("secQ").hidden=!ks.length;$("qkind").innerHTML="";ks.forEach(k=>{const o=el("option",KIND[k]);o.value=k;$("qkind").append(o)});if(ks.length)loadQ();

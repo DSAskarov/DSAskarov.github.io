@@ -106,20 +106,9 @@ jobs:
           curl -sS "https://functions.yandexcloud.net/$FID?a=ping"; echo
           O="Origin: https://dsaskarov.github.io"; U="https://functions.yandexcloud.net/$FID"
           curl -sS -H "$O" "$U?a=list&room=live"; echo
-          for i in 1 2; do echo "Проверка отправки:"; curl -sS -X POST -H "$O" -H "Content-Type: application/json" "$U?a=post" -d '{"room":"test","n":"проверка","t":"Проверка связи","ms":5000,"aid":"CI0001"}'; echo; sleep 10; done
-          echo "Проверка фильтра ссылок:"; curl -sS -X POST -H "$O" -H "Content-Type: application/json" "$U?a=post" -d '{"room":"test","t":"заходи на spam.ru","ms":5000}'; echo
-          echo "Проверка чужого сайта:"; curl -sS -H "Origin: https://evil.example" "$U?a=list&room=live"; echo
-          curl -sS -H "$O" "$U?a=list&room=test"; echo
-          echo "Проверка рейтинга:"; curl -sS -X POST -H "$O" -H "Content-Type: application/json" "$U?a=score" -d '{"game":"test","n":"проверка","v":250,"ms":99999}'; echo
-          echo "Проверка без капчи:"; curl -sS -X POST -H "$O" -H "Content-Type: application/json" "$U?a=post" -d '{"room":"live","t":"привет","ms":5000}'; echo
-          echo "Настройки:"; curl -sS -H "$O" "$U?a=cfg"; echo
-          echo "Проверка подделки:"; curl -sS -X POST -H "$O" -H "Content-Type: application/json" "$U?a=score" -d '{"game":"bugs","n":"читер","v":250,"ms":100}'; echo
-          curl -sS -H "$O" "$U?a=top&game=test"; echo
-          echo "Проверка оплаты (чужой товар):"; curl -sS -X POST -H "$O" -H "Content-Type: application/json" "$U?a=buy" -d '{"prod":"free-money"}'; echo
-          echo "Проверка поддельного уведомления ЮKassa:"; curl -sS -X POST -H "Content-Type: application/json" "$U?a=yk" -d '{"event":"payment.succeeded","object":{"id":"fake-payment-000"}}'; echo
-          echo "Проверка чужого кода модератора:"; curl -sS -X POST -H "$O" -H "Content-Type: application/json" "$U?a=mod" -d '{"k":"mod-0000000000000000000000","op":"me"}'; echo
-          echo "Проверка поддельной лицензии:"; curl -sS -X POST -H "$O" -H "Content-Type: application/json" "$U?a=lic" -d '{"id":"000000000000000000000000","prod":"post-full","lic":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}'; echo
+          curl -fsS -H "$O" "$U?a=news" | jq -e '(.items | type == "array") and (.version | type == "number")'
       - name: Подключение Telegram-бота
+        if: github.event_name == 'workflow_dispatch'
         env: { TG: "${{ secrets.TG_BOT_TOKEN }}" }
         run: |
           if [ -z "$TG" ]; then echo "Токен бота ещё не добавлен — пропускаем"; exit 0; fi

@@ -565,6 +565,46 @@ async function profOf(uid) { const r = (await q(`DECLARE $u AS Utf8; SELECT j FR
 const NEED = { error: "Подтвердите, что вы не робот.", need: "captcha" };
 const parse = event => { try { return JSON.parse(event.isBase64Encoded ? Buffer.from(event.body || "", "base64").toString() : event.body || "{}") || {} } catch (_) { return null } };
 
+// Append-only revisions, each INSERT requires the next unused key.
+const newsPrefix="dsa:news:v1:";
+const newsKey=n=>newsPrefix+String(n).padStart(12,"0");
+async function newsFeed(){
+ const rows=await q("DECLARE $lo AS Utf8; DECLARE $hi AS Utf8; SELECT v FROM cfg WHERE k >= $lo AND k < $hi ORDER BY k DESC LIMIT 1;",{$lo:TypedValues.utf8(newsKey(0)),$hi:TypedValues.utf8(newsPrefix+"A")});
+ return rows.length?JSON.parse(rows[0].v):{version:0,items:[]}
+}
+function sanitizePost(input){
+ const text=(s,n)=>{if(typeof s!=="string"||!s.trim()||s.length>n||!clean(s,n))throw Error("text");return clean(s,n)};
+ const pick=(v,a)=>{if(!a.includes(v))throw Error("choice");return v};
+ const post={id:text(input.id,48),t:text(input.t,140),x:text(input.x,12000),cat:pick(input.cat,["site","authors","games","events"]),imp:!!input.imp,theme:pick(input.theme,["night","sky","forest","sunset"]),layers:[]};
+ if(!/^(?:n00[1-5]|post-[a-f0-9]{24})$/.test(post.id)||!Array.isArray(input.layers)||input.layers.length>12)throw Error("id");
+ for(const obj of input.layers){
+  const kind=pick(obj.kind,["text","tag","link","break"]),label=text(obj.label,kind==="text"?240:55);
+  const layer={kind,label,target:pick(obj.target,["minecraft","portal","catalog","games","authors","news","voice"]),color:pick(obj.color,["amber","white","mint","red"]),size:pick(obj.size,[14,18,24,32,42])};
+  for(const device of ["phone","tablet","desktop"]){
+   const {x,y,w,h}=obj[device];
+   if(![x,y,w,h].every(Number.isFinite)||x<0||y<0||w<12||h<8||x+w>100.01||y+h>100.01)throw Error("geometry");
+   layer[device]={x,y,w,h}
+  }
+  post.layers.push(layer)
+ }
+ return post
+}
+async function publishArticle(b,me,origin){
+ if(me.role!=="admin")return reply(403,{error:"Только для администратора."},origin);
+ const feed=await newsFeed(),conflict=()=>reply(409,{error:"Лента изменилась. Сохраните черновик и загрузите свежую версию."},origin);
+ if(b.version!==feed.version)return conflict();
+ let post;try{post=sanitizePost(b.post)}catch{return reply(400,{error:"Проверьте заголовок, текст, размеры и подписи."},origin)}
+ const previous=feed.items.find(n=>n.id===post.id);
+ post.ts=previous?.ts||Date.now();post.a="dsaskarov";post.updated=Date.now();
+ const next={version:feed.version+1,items:[post,...feed.items.filter(n=>n.id!==post.id)]};
+ const data=JSON.stringify(next),key=newsKey(next.version);
+ if(Buffer.byteLength(data)>650000)return reply(413,{error:"Лента заполнена. Нужен архив."},origin);
+ try{await q("DECLARE $k AS Utf8; DECLARE $v AS Utf8; INSERT INTO cfg (k,v) VALUES ($k,$v);",{$k:TypedValues.utf8(key),$v:TypedValues.utf8(data)})}
+ catch(e){if(await cfgGet(key)!==data){if((await newsFeed()).version!==feed.version)return conflict();throw e}}
+ if(await cfgGet(key)!==data)return reply(503,{error:"Не удалось подтвердить запись. Обновите список."},origin);
+ return reply(200,next,origin)
+}
+
 exports.handler = async (event, ctx) => {
   const hd = event.headers || {}, origin = hd.Origin || hd.origin || "";
   const method = event.httpMethod || "GET", qs = event.queryStringParameters || {}, a = qs.a || "";
@@ -701,6 +741,7 @@ exports.handler = async (event, ctx) => {
   if (!ORIGINS.includes(origin)) return reply(403, { error: "Запрос с чужого сайта" }, origin);
   try { try { await db(ctx) } catch (_) { await new Promise(r => setTimeout(r, 700)); await db(ctx) } } catch (e) { console.error("db", e && e.message); return reply(503, { error: "Сервер просыпается, попробуйте через минуту", detail: process.env.DEBUG === "1" ? String(e && e.message).slice(0, 300) : undefined, tok: process.env.DEBUG === "1" ? !!(ctx && ctx.token) : undefined }, origin) }
 
+  if (a === "news" && method === "GET") return reply(200,await newsFeed(),origin);
   if (a === "status" && method === "GET") { let m = {}; try { m = JSON.parse(await cfgGet("maint") || "{}") } catch (_) {}
     const on = !!(m.on && m.until > Date.now()); return reply(200, { maint: on, until: on ? m.until : 0, text: on ? m.text || "" : "" }, origin) }
   if (a === "cfg" && method === "GET") return reply(200, { captcha: CAP_SECRET ? CAP_KEY : "" }, origin);
@@ -1030,6 +1071,8 @@ exports.handler = async (event, ctx) => {
     if (op === "logout") { if (me.tok) await q(`DECLARE $h AS Utf8; DELETE FROM msess WHERE h=$h;`, { $h: TypedValues.utf8(Hs("m|" + me.tok)) }); return reply(200, { ok: true }, origin) }
     if (op === "me") return reply(200, { role: me.role, title: R0.t, name: me.name, perms: R0.p, ban: R0.ban, roles: Object.fromEntries(Object.entries(ROLES).filter(([k]) => k !== "admin").map(([k, v]) => [k, v.t])) }, origin);
     const NO = reply(403, { error: "Это не входит в ваш уровень доступа." }, origin);
+    if (op === "newsList") return me.role==="admin"?reply(200,await newsFeed(),origin):NO;
+    if (op === "newsPublish") return publishArticle(b,me,origin);
     if (op === "tglink") { if (!TG) return reply(503, { error: "Бот ещё не подключён." }, origin);
       const code = String(crypto.randomInt(100000, 999999));
       await q(`DECLARE $c AS Utf8; DECLARE $n AS Utf8; DECLARE $r AS Utf8; DECLARE $e AS Uint64; UPSERT INTO tglink (code, name, role, exp) VALUES ($c, $n, $r, $e);`,
