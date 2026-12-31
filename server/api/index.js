@@ -178,6 +178,7 @@ const rawIp = (event, hd) => (event.requestContext && event.requestContext.ident
 // Оплата через ЮKassa (API). Цены — только на сервере, клиенту не доверяем. Ключ — в переменной окружения из GitHub Secrets.
 const SITE = "https://dsaskarov.github.io";
 const PRODUCTS = {
+  "voice-life": {price:"1000.00",game:"ozvuchka",title:"Дикторская озвучка — бессрочный доступ"},
   "post-full":  { price: "49.00", game: "pochtalyon", title: "Полная версия игры «Звёздный почтальон»" },
   "react-full": { price: "1.00",  game: "bystree",    title: "Полная версия игры «Быстрее нейросети»" }
 };
@@ -194,6 +195,7 @@ async function setSt(id, st) { await q(`DECLARE $id AS Utf8; DECLARE $st AS Utf8
 async function syncOrder(id, o) {
   if (!o || !o.pid || o.st === "succeeded" || o.st === "canceled" || !YK_SECRET) return o;
   const p = await yk("payments/" + encodeURIComponent(o.pid)); if (!p || !p.metadata || p.metadata.order !== id) return o;
+  if(o.prod===VOICE && (o.st!=="pending" || !validVoicePayment(p,id) || p.id!==o.pid || (p.status==="succeeded" && (!p.paid || Number(p.refunded_amount?.value||0)>0))))return o;
   const P = PRODUCTS[o.prod]; if (p.status === "succeeded" && !(p.amount && p.amount.value === P.price && p.amount.currency === "RUB")) return o;
   const fresh = p.status !== o.st && p.status === "succeeded";
   if (p.status !== o.st && (p.status === "succeeded" || p.status === "canceled")) { await setSt(id, p.status); o.st = p.status }
@@ -605,6 +607,62 @@ async function publishArticle(b,me,origin){
  return reply(200,next,origin)
 }
 
+const VOICE="voice-life",voicePrice=PRODUCTS[VOICE].price;
+function voiceURL(raw){
+ try{const u=new URL(raw);return u.protocol==="https:"&&!u.username&&!u.password&&!u.port&&/(^|\.)(yookassa|yoomoney)\.ru$/.test(u.hostname)?u.href:null}catch{return null}
+}
+function validVoicePayment(p,id){
+ return !!p && p.metadata?.prod===VOICE && p.metadata?.order===id && p.amount?.value===voicePrice && p.amount?.currency==="RUB" && !p.test
+}
+async function voiceAccess(b,u,origin,ip){
+ const send=(n,o)=>reply(n,o,origin);
+ const off=()=>send(503,{error:"Оплата временно недоступна. Проверьте покупки позже."});
+ const ready=!!(YK_SECRET&&YK_SHOP);
+ const paid=()=>send(200,{access:true,prod:VOICE,price:voicePrice,lifetime:true,
+   profile:{revision:"8d2c956a41f53fda9e69322732b123196795ab29",voices:["denis","dmitri"],length:1.04,noise:0.46,width:0.32}});
+ const rows=await q("DECLARE $u AS Utf8; DECLARE $p AS Utf8; SELECT id FROM purch WHERE uid=$u AND prod=$p;",{$u:u8(u.uid),$p:u8(VOICE)});
+ let pending=null;
+ for(const row of rows){
+  const o=await getOrder(row.id);
+  if(!o||o.prod!==VOICE)return off();
+  if(o.st==="succeeded")return paid();
+  if(o.st==="pending")pending={o,id:row.id}
+ }
+ if(!ready)return off();
+ if(pending){
+  const {id,o}=pending;
+  const p=await yk("payments/"+encodeURIComponent(o.pid));
+  if(!validVoicePayment(p,id)||p.id!==o.pid)return off();
+  if(p.status==="succeeded"||p.status==="canceled"){
+   const current=await syncOrder(id,o);
+   if(current.st==="succeeded")return paid();
+   if(current.st!=="canceled")return off();
+   return send(200,{access:false,price:voicePrice,canceled:true})
+  }
+  return send(200,{access:false,pending:true,url:voiceURL(p.confirmation?.confirmation_url||await cfgGet("voice:url:"+id)),price:voicePrice})
+ }
+ if(b.op==="voiceStatus")return send(200,{access:false,price:voicePrice});
+ if(b.accept!==voicePrice||b.prod!==VOICE)return send(400,{error:"Подтвердите стоимость."});
+ const now=Date.now(),key="voice:"+ip,lim=await limit(key,now,4000,15);
+ if(lim.err)return send(429,{error:lim.err});
+ const id=Hs("voice-order:"+u.uid+"|"+rows.map(x=>x.id).sort().join(",")).slice(0,24);
+ const p=await yk("payments",{method:"POST",headers:{"Idempotence-Key":id},body:JSON.stringify({
+  amount:{value:voicePrice,currency:"RUB"},capture:true,description:PRODUCTS[VOICE].title,
+  confirmation:{type:"redirect",return_url:SITE+"/ozvuchka.html?voice=return#pro"},metadata:{prod:VOICE,order:id}})});
+ const url=voiceURL(p?.confirmation?.confirmation_url);
+ if(!validVoicePayment(p,id)||!p.id||p.status!=="pending"||!url)return off();
+ try{
+  await q(`DECLARE $u AS Utf8; DECLARE $id AS Utf8; DECLARE $p AS Utf8; DECLARE $pid AS Utf8; DECLARE $st AS Utf8;
+   DECLARE $ts AS Uint64; DECLARE $ip AS Utf8; DECLARE $c AS Uint64; DECLARE $k AS Utf8; DECLARE $v AS Utf8;
+   INSERT INTO orders (id,prod,pid,st,ts) VALUES ($id,$p,$pid,$st,$ts);
+   INSERT INTO purch (uid,id,prod,ts) VALUES ($u,$id,$p,$ts);
+   UPSERT INTO cfg (k,v) VALUES ($k,$v);
+   UPSERT INTO rl (ip,ts,cnt) VALUES ($ip,$ts,$c);`,
+   {$u:u8(u.uid),$id:u8(id),$p:u8(VOICE),$pid:u8(p.id),$st:u8("pending"),$ts:u64(now),$ip:u8(key),$c:u64(lim.cnt+1),$k:u8("voice:url:"+id),$v:u8(url)})
+ }catch{return send(409,{error:"Обновите статус покупки перед повтором."})}
+ return send(200,{access:false,pending:true,created:true,url,price:voicePrice})
+}
+
 exports.handler = async (event, ctx) => {
   const hd = event.headers || {}, origin = hd.Origin || hd.origin || "";
   const method = event.httpMethod || "GET", qs = event.queryStringParameters || {}, a = qs.a || "";
@@ -741,6 +799,7 @@ exports.handler = async (event, ctx) => {
   if (!ORIGINS.includes(origin)) return reply(403, { error: "Запрос с чужого сайта" }, origin);
   try { try { await db(ctx) } catch (_) { await new Promise(r => setTimeout(r, 700)); await db(ctx) } } catch (e) { console.error("db", e && e.message); return reply(503, { error: "Сервер просыпается, попробуйте через минуту", detail: process.env.DEBUG === "1" ? String(e && e.message).slice(0, 300) : undefined, tok: process.env.DEBUG === "1" ? !!(ctx && ctx.token) : undefined }, origin) }
 
+  if(a==="voice"&&method==="GET")return reply(200,{prod:VOICE,price:voicePrice,lifetime:true,available:!!(YK_SECRET&&YK_SHOP)},origin);
   if (a === "news" && method === "GET") return reply(200,await newsFeed(),origin);
   if (a === "status" && method === "GET") { let m = {}; try { m = JSON.parse(await cfgGet("maint") || "{}") } catch (_) {}
     const on = !!(m.on && m.until > Date.now()); return reply(200, { maint: on, until: on ? m.until : 0, text: on ? m.text || "" : "" }, origin) }
@@ -920,14 +979,15 @@ exports.handler = async (event, ctx) => {
       return reply(200, { prof: await profOf(u.uid) || profClean({}) }, origin) }
     if (op === "ways") { const ks = await authsOf(u.uid); return reply(200, { tg: !!u.chat, email: ks.filter(k => k.startsWith("e:")).map(mask), phone: ks.filter(k => k.startsWith("p:")).map(mask), keys: ks.filter(k => !k.startsWith("t:")).map(k => ({ id: Hs("k|" + k).slice(0, 16), t: k[0], m: mask(k) })) }, origin) }
     if (op === "whoami") return reply(200, { nick: u.nick, named: !/^Автор-/.test(u.nick) }, origin);
+    if (op==="voiceStatus"||op==="voiceBuy")return voiceAccess(b,u,origin,ipOf(event,hd));
     if (op === "purch") { // мои покупки: привязать оплаченные в этом браузере заказы и вернуть список
       for (const c of (Array.isArray(b.claim) ? b.claim : []).slice(0, 20)) { const id = String(c && c.id || ""); if (!ORDER_ID.test(id)) continue;
-        const o = await syncOrder(id, await getOrder(id)); if (!o || o.st !== "succeeded" || !PRODUCTS[o.prod]) continue;
+        const o = await syncOrder(id, await getOrder(id)); if (!o || o.prod===VOICE || o.st !== "succeeded" || !PRODUCTS[o.prod]) continue;
         if ((await q(`DECLARE $id AS Utf8; SELECT uid FROM purch WHERE id=$id;`, { $id: u8(id) })).some(x => x.uid !== u.uid)) continue;
         await q(`DECLARE $u AS Utf8; DECLARE $id AS Utf8; DECLARE $p AS Utf8; DECLARE $t AS Uint64; UPSERT INTO purch (uid, id, prod, ts) VALUES ($u, $id, $p, $t);`, { $u: u8(u.uid), $id: u8(id), $p: u8(o.prod), $t: u64(Date.now()) }) }
       const out = []; for (const x of await q(`DECLARE $u AS Utf8; SELECT id, prod, ts FROM purch WHERE uid=$u;`, { $u: u8(u.uid) })) {
-        let o = await getOrder(x.id); if (o && o.st === "pending") o = await syncOrder(x.id, o); if (!o || o.st !== "succeeded" || !PRODUCTS[x.prod]) continue;
-        out.push({ id: x.id, prod: x.prod, title: PRODUCTS[x.prod].title, game: PRODUCTS[x.prod].game, lic: licOf(x.id, x.prod), ts: num(x.ts) }) }
+        let o = await getOrder(x.id); if (o && o.st === "pending") o = await syncOrder(x.id, o); if (!o || o.prod!==x.prod || o.st !== "succeeded" || !PRODUCTS[x.prod]) continue;
+        out.push({ id: x.id, prod: x.prod, title: PRODUCTS[x.prod].title, game: PRODUCTS[x.prod].game, lic: x.prod===VOICE?undefined:licOf(x.id, x.prod), ts: num(x.ts) }) }
       return reply(200, { items: out }, origin) }
     if (op === "linkemail") { const e = normEmail(b.email); if (!EMAIL_RE.test(e)) return reply(400, { error: "Проверьте адрес почты" }, origin);
       if (!(await smtpPass())) return reply(503, { error: "Привязка почты включится в ближайшие дни." }, origin);
@@ -1222,7 +1282,7 @@ exports.handler = async (event, ctx) => {
   }
   if (a === "buy" && method === "POST") {
     const b = parse(event); if (!b) return reply(400, { error: "Неверный запрос" }, origin);
-    const P = PRODUCTS[b.prod]; if (!P) return reply(400, { error: "Нет такого товара" }, origin);
+    const P = PRODUCTS[b.prod]; if (!Object.hasOwn(PRODUCTS,b.prod)||b.prod===VOICE||typeof b.prod!=="string"||!P) return reply(400, { error: "Нет такого товара" }, origin);
     if (!YK_SECRET || !YK_SHOP) return reply(503, { error: "Оплата скоро заработает — ключи ещё настраиваются." }, origin);
     const now = Date.now(), ip = ipOf(event, hd);
     const lim = await limit("b:" + ip, now, 4000, 20); if (lim.err) return reply(429, { error: lim.err }, origin);
@@ -1241,13 +1301,13 @@ exports.handler = async (event, ctx) => {
   }
   if (a === "order" && method === "GET") {
     const id = String(qs.id || ""); if (!ORDER_ID.test(id)) return reply(400, { error: "Неверный номер заказа" }, origin);
-    const o = await syncOrder(id, await getOrder(id)); if (!o) return reply(404, { error: "Заказ не найден" }, origin);
+    const o = await syncOrder(id, await getOrder(id)); if (!o||o.prod===VOICE) return reply(404, { error: "Заказ не найден" }, origin);
     if (o.st === "succeeded" && !o.rc) { const r = await getRc(id); o.rc = r && r.rc }
     return reply(200, o.st === "succeeded" ? { st: o.st, prod: o.prod, lic: licOf(id, o.prod), receipt: rcUrl(o.rc) } : { st: o.st, prod: o.prod }, origin);
   }
   if (a === "lic" && method === "POST") {
     const b = parse(event) || {}, id = String(b.id || ""), prod = String(b.prod || ""), lic = String(b.lic || "");
-    const ok = ORDER_ID.test(id) && !!PRODUCTS[prod] && lic.length === 32 && crypto.timingSafeEqual(Buffer.from(licOf(id, prod)), Buffer.from(lic.padEnd(32).slice(0, 32)));
+    const ok = ORDER_ID.test(id) && prod!==VOICE && !!PRODUCTS[prod] && lic.length === 32 && crypto.timingSafeEqual(Buffer.from(licOf(id, prod)), Buffer.from(lic.padEnd(32).slice(0, 32)));
     return reply(200, { ok }, origin);
   }
   return reply(404, { error: "Нет такого действия" }, origin);
