@@ -201,7 +201,10 @@ async function show(){const b=$("box");
   (async()=>{const claim=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.indexOf("iigry-lic-")===0){const v=JSON.parse(localStorage.getItem(k)||"null");if(v&&v.id)claim.push({id:v.id})}}}catch(_){}
     const r=await A.call("purch",{claim});pc.innerHTML="";const it=(r&&r.items)||[];
     if(r?.error){pc.append(el("p","Не удалось загрузить покупки. Обновите страницу.","muted"));return}if(!it.some(x=>x.prod==="voice-life")){const voiceLink=el("a","Дикторская озвучка · примеры и покупка","btn");voiceLink.href="/ozvuchka.html#pro";pc.append(voiceLink)}if(!it.length){pc.append(el("p","Покупок пока нет. Полные версии игр и приложений можно купить в каталоге — после входа они будут доступны на любом устройстве.","muted"));const a=el("a","Открыть каталог →","btn");a.href="./#catalog";pc.append(a);return}
-    it.forEach(x=>{if(x.prod==="voice-life"){
+    it.forEach(x=>{if(x.prod==="hronika-life"){
+      const card=el("div",null,"card"),link=el("a","Скачать APK и получить код","btn gold");
+      link.href="/hronika.html";card.append(el("b","Хроника дня · Android"),el("p","Обновления включены","muted"),link);pc.append(card);return
+    }if(x.prod==="voice-life"){
       const card=el("div",null,"card"),link=el("a","Открыть озвучку","btn gold");
       link.href="/ozvuchka.html#pro";card.append(el("b","Дикторская озвучка"),el("p","Доступ навсегда · без подписки","muted"),link);pc.append(card);return
     }try{localStorage.setItem("iigry-lic-"+x.prod,JSON.stringify({id:x.id,lic:x.lic,ts:Date.now()}))}catch(_){}
