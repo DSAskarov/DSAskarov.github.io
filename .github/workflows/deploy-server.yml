@@ -19,11 +19,6 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      - name: Включить технические работы
-        env: { TG: "${{ secrets.TG_BOT_TOKEN }}" }
-        run: |
-          [ -n "$TG" ] || exit 0; S=$(printf '%s' "$TG|iigry-tg" | sha256sum | cut -c1-48); echo "::add-mask::$S"
-          curl -sS -m 20 -X POST -H "X-Cron-Key: $S" -H "Content-Type: application/json" "https://functions.yandexcloud.net/d4enbk0c6huhltqsm5av?a=maint" -d '{"on":true,"min":10,"text":"Обновляем сервер — чат, рейтинги и оплата на пару минут могут не отвечать."}' || true; echo
       - uses: actions/checkout@v4
       - name: Пропуск в Yandex Cloud
         id: tok
@@ -68,6 +63,7 @@ jobs:
           echo "::add-mask::$SEC"; echo "Капча: $CID, ключ сайта: $KEY"
           echo "key=$KEY" >> $GITHUB_OUTPUT; echo "sec=$SEC" >> $GITHUB_OUTPUT
       - name: Функция сервера
+        if: github.event_name == 'workflow_dispatch'
         id: fn
         uses: yc-actions/yc-sls-function@v3.1.0
         with:
@@ -95,17 +91,64 @@ jobs:
             ADMIN_KEY=${{ secrets.ADMIN_KEY || '-' }}
             TG_BOT_TOKEN=${{ secrets.TG_BOT_TOKEN || '-' }}
             SMTP_PASS=${{ secrets.SMTP_PASS || '-' }}
-      - name: Открыть функцию для сайта и проверить
+      - name: Открыть функцию для сайта
+        if: github.event_name == 'workflow_dispatch'
         env: { IAM: "${{ steps.tok.outputs.iam }}", FID: "${{ steps.fn.outputs.function-id }}" }
         run: |
           curl -sS -X POST -H "Authorization: Bearer $IAM" -H "Content-Type: application/json" \
             "https://serverless-functions.api.cloud.yandex.net/functions/v1/functions/$FID:updateAccessBindings" \
             -d '{"accessBindingDeltas":[{"action":"ADD","accessBinding":{"roleId":"functions.functionInvoker","subject":{"id":"allUsers","type":"system"}}}]}' | jq -c '{done,error}' || true
+      - name: Выпуск версии существующей функции через REST
+        if: github.event_name == 'push'
+        env:
+          IAM: "${{ steps.tok.outputs.iam }}"
+          YDB_CS: "${{ steps.db.outputs.cs }}"
+          ALLOW_ORIGIN: "https://dsaskarov.github.io"
+          CAPTCHA_SITEKEY: "${{ steps.cap.outputs.key || '-' }}"
+          CAPTCHA_SECRET: "${{ steps.cap.outputs.sec || '-' }}"
+          YK_SHOP: "1507601"
+          YK_SECRET: "${{ secrets.YK_SECRET || '-' }}"
+          NPD_INN: "695207648961"
+          NPD_PASSWORD: "${{ secrets.NPD_PASSWORD || '-' }}"
+          ADMIN_KEY: "${{ secrets.ADMIN_KEY || '-' }}"
+          TG_BOT_TOKEN: "${{ secrets.TG_BOT_TOKEN || '-' }}"
+          SMTP_PASS: "${{ secrets.SMTP_PASS || '-' }}"
+        run: |
+          python3 - <<'PY'
+          import os, base64, json, time, urllib.request, urllib.error, io, zipfile, re
+          env=os.environ
+          def invoke(url, body=None):
+              req=urllib.request.Request(url, data=json.dumps(body).encode() if body else None, headers={'Authorization':'Bearer '+env['IAM'],'Content-Type':'application/json'})
+              try:
+                  with urllib.request.urlopen(req,timeout=40) as r:
+                      return json.load(r)
+              except urllib.error.HTTPError as ex:
+                  raise SystemExit('Cloud Functions HTTP '+str(ex.code))
+          buf=io.BytesIO()
+          with zipfile.ZipFile(buf,'w',zipfile.ZIP_DEFLATED) as z:
+              for name in ['index.js','package.json']:
+                  z.write('server/api/'+name,name)
+          variables={k:env[k] for k in 'YDB_CS ALLOW_ORIGIN CAPTCHA_SITEKEY CAPTCHA_SECRET YK_SHOP YK_SECRET NPD_INN NPD_PASSWORD ADMIN_KEY TG_BOT_TOKEN SMTP_PASS'.split()}
+          assert variables['YDB_CS'] and env['IAM']
+          op=invoke('https://serverless-functions.api.cloud.yandex.net/functions/v1/versions',dict(functionId='d4enbk0c6huhltqsm5av',runtime='nodejs22',entrypoint='index.handler',resources=dict(memory='268435456'),executionTimeout='15s',serviceAccountId=env['SA_ID'],content=base64.b64encode(buf.getvalue()).decode(),environment=variables))
+          for _ in range(50):
+              if op.get('done'):
+                  if 'error' in op or 'response' not in op: raise SystemExit('Cloud operation failed')
+                  break
+              assert re.fullmatch('[a-z0-9-]+',op['id'])
+              time.sleep(3)
+              op=invoke('https://operation.api.cloud.yandex.net/operations/'+op['id'])
+          else:
+              raise SystemExit('Cloud operation timeout')
+          PY
+      - name: Проверить публичную ленту
+        env: { FID: "${{ steps.fn.outputs.function-id || 'd4enbk0c6huhltqsm5av' }}" }
+        run: |
           sleep 5
           echo "Адрес сервера: https://functions.yandexcloud.net/$FID"
           curl -sS "https://functions.yandexcloud.net/$FID?a=ping"; echo
           O="Origin: https://dsaskarov.github.io"; U="https://functions.yandexcloud.net/$FID"
-          curl -sS -H "$O" "$U?a=list&room=live"; echo
+          curl -fsS -H "$O" "$U?a=list&room=live" >/dev/null
           curl -fsS -H "$O" "$U?a=news" | jq -e '(.items | type == "array") and (.version | type == "number")'
       - name: Подключение Telegram-бота
         if: github.event_name == 'workflow_dispatch'
@@ -119,9 +162,3 @@ jobs:
             -d '{"commands":[{"command":"my","description":"Мои проекты и их статистика"},{"command":"phone","description":"Привязать телефон для входа"},{"command":"stats","description":"Статистика сайта (для команды)"},{"command":"settings","description":"Выбрать уведомления"},{"command":"stop","description":"Отключить уведомления"}]}' | jq -c '{ok}'
           curl -sS -X POST "https://api.telegram.org/bot$TG/setMyDescription" -H "Content-Type: application/json" \
             -d '{"description":"Бот площадки «ИИгры онлайн» (dsaskarov.github.io): вход авторов на сайт, ответы модераторов и статистика проектов; уведомления для команды."}' | jq -c '{ok}'
-      - name: Выключить технические работы
-        if: always()
-        env: { TG: "${{ secrets.TG_BOT_TOKEN }}" }
-        run: |
-          [ -n "$TG" ] || exit 0; S=$(printf '%s' "$TG|iigry-tg" | sha256sum | cut -c1-48); echo "::add-mask::$S"
-          curl -sS -m 30 -X POST -H "X-Cron-Key: $S" -H "Content-Type: application/json" "https://functions.yandexcloud.net/d4enbk0c6huhltqsm5av?a=maint" -d '{"on":false}' || true; echo
