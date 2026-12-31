@@ -200,8 +200,11 @@ async function show(){const b=$("box");
   const pc=el("div");pc.append(el("p","Загружаем покупки…","muted"));b.append(el("h2","Мои покупки"),pc);
   (async()=>{const claim=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.indexOf("iigry-lic-")===0){const v=JSON.parse(localStorage.getItem(k)||"null");if(v&&v.id)claim.push({id:v.id})}}}catch(_){}
     const r=await A.call("purch",{claim});pc.innerHTML="";const it=(r&&r.items)||[];
-    if(!it.length){pc.append(el("p","Покупок пока нет. Полные версии игр можно купить в каталоге — после входа они будут доступны на любом устройстве.","muted"));const a=el("a","Открыть каталог →","btn");a.href="./#catalog";pc.append(a);return}
-    it.forEach(x=>{try{localStorage.setItem("iigry-lic-"+x.prod,JSON.stringify({id:x.id,lic:x.lic,ts:Date.now()}))}catch(_){}
+    if(r?.error){pc.append(el("p","Не удалось загрузить покупки. Обновите страницу.","muted"));return}if(!it.some(x=>x.prod==="voice-life")){const voiceLink=el("a","Дикторская озвучка · примеры и покупка","btn");voiceLink.href="/ozvuchka.html#pro";pc.append(voiceLink)}if(!it.length){pc.append(el("p","Покупок пока нет. Полные версии игр и приложений можно купить в каталоге — после входа они будут доступны на любом устройстве.","muted"));const a=el("a","Открыть каталог →","btn");a.href="./#catalog";pc.append(a);return}
+    it.forEach(x=>{if(x.prod==="voice-life"){
+      const card=el("div",null,"card"),link=el("a","Открыть озвучку","btn gold");
+      link.href="/ozvuchka.html#pro";card.append(el("b","Дикторская озвучка"),el("p","Доступ навсегда · без подписки","muted"),link);pc.append(card);return
+    }try{localStorage.setItem("iigry-lic-"+x.prod,JSON.stringify({id:x.id,lic:x.lic,ts:Date.now()}))}catch(_){}
       const c=el("div",null,"card");c.style.cssText="display:grid;gap:6px;margin:8px 0";c.append(el("b",x.title.replace(/^Полная версия игры /,"")),el("span","Куплено "+new Date(x.ts).toLocaleDateString("ru-RU")+" · полная версия","muted"));
       const a=el("a","▶ Играть","btn gold");a.href="games/"+x.game+".html";a.style.justifySelf="start";c.append(a);pc.append(c)})})();
   r2.append(np,out,del);b.append(el("h2","Выплаты"),el("p","Деньги за продажи получают только зарегистрированные авторы. Реквизиты для выплат запросим отдельно, когда появятся первые продажи.","muted"),r2);tabify(b)}

@@ -97,13 +97,30 @@ input[type=range]{padding:0;accent-color:#E7BD52;height:42px;border:0;background
 #pro a{color:#ffda8b}
 </style>
 <div class="lead"><h2 id="proName">Дикторская озвучка</h2><strong class="price">1 000 ₽</strong></div>
-<p>В полной версии диктор прочитает ваш текст. Пока сравните два бесплатных примера на одной фразе.</p>
+<p>Сравните бесплатные примеры на одном тексте. Для озвучки своего текста доступны Денис и Дмитрий.</p>
 <p class="sampletext" lang="ru" translate="no">Добро пожаловать в наш проект! Сегодня мы запускаем новый сервис. Выберите голос и послушайте, как он звучит.</p>
-<div class="voices">
+<h3 style="margin:0">Piper · в полной версии</h3><div class="voices">
 <figure><figcaption><b>Денис</b><small>00:09</small></figcaption><audio controls preload="none" aria-label="Пример озвучки Дениса" src="/clips/denis.mp3"></audio></figure>
 <figure><figcaption><b>Дмитрий</b><small>00:08</small></figcaption><audio controls preload="none" aria-label="Пример озвучки Дмитрия" src="/clips/dmitri.mp3"></audio></figure>
 </div>
-<p class="mu">Одна покупка — доступ навсегда. Без подписки и повторных платежей. Продажи ещё не открыты.</p>
+<h3 style="margin:4px 0 0">Qwen3-TTS · эксперимент</h3><p class="mu">Только примеры. Эти голоса пока не входят в покупку.</p><div class="voices"><figure><figcaption><b>Serena</b><small>00:07</small></figcaption><audio controls preload="none" aria-label="Qwen3-TTS Serena" src="/clips/Serena.mp3"></audio></figure><figure><figcaption><b>Ryan</b><small>00:09</small></figcaption><audio controls preload="none" aria-label="Qwen3-TTS Ryan" src="/clips/Ryan.mp3"></audio></figure><figure><figcaption><b>Vivian</b><small>00:08</small></figcaption><audio controls preload="none" aria-label="Qwen3-TTS Vivian" src="/clips/Vivian.mp3"></audio></figure><figure><figcaption><b>Aiden</b><small>00:08</small></figcaption><audio controls preload="none" aria-label="Qwen3-TTS Aiden" src="/clips/Aiden.mp3"></audio></figure></div><small><a href="https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice">Qwen3-TTS · 0.6B CustomVoice</a></small><p class="mu">Одна покупка — доступ навсегда на вашем аккаунте. Без подписки. В стоимость входят голоса Денис и Дмитрий, создание и скачивание WAV. Qwen — только для сравнения.</p>
+<div id="license">
+<p id="saleStatus" class="st" role="status">Проверяем доступ…</p>
+<div class="row"><a class="b" id="accountVoice" href="/kabinet.html#purchases">Личный кабинет</a>
+<button class="b" id="checkVoice" type="button">Проверить покупку</button>
+<button type="button" class="b gold" id="buyVoice" hidden>Купить навсегда · 1 000 ₽</button></div>
+<p class="mu">После входа вернитесь сюда. Для создания WAV нужен современный браузер с WebAssembly. Голос загружается на устройство, около 90 МБ при первом запуске. До 5 000 знаков за один файл.</p>
+</div>
+<div id="fullVoice" hidden>
+<div class="row"><label class="f">Диктор<select id="nv"><option value="denis">Денис</option><option value="dmitri">Дмитрий</option></select></label>
+<button class="b gold" id="mk" type="button">Создать WAV</button><button class="b" id="cancelW" hidden>Остановить</button></div>
+<div class="prog" aria-hidden="true"><i id="nbar"></i></div>
+<p class="st" id="ns" aria-live="polite"></p>
+<audio id="au" controls hidden style="width:100%"></audio>
+<div class="row"><a class="b" id="dl" hidden download="ozvuchka.wav">Скачать WAV</a></div>
+<p class="mu">Используется русский текст из верхнего поля или выделенный отрывок. Действуют словарь, ударения и паузы. Текст обрабатывается в этом браузере.</p>
+</div>
+
 <small>Голоса Piper · <a href="https://huggingface.co/rhasspy/piper-voices/tree/main/ru/ru_RU/denis/medium">Денис</a> и <a href="https://huggingface.co/rhasspy/piper-voices/tree/main/ru/ru_RU/dmitri/medium">Дмитрий</a></small>
 </section>
     <p class="mu">Быстрое чтение использует службы устройства, некоторые из них работают через интернет. На телефонах и в Chrome обычно есть русские. Если голосов мало — в настройках устройства можно скачать новые (раздел «Синтез речи» или «Озвучивание»).</p>
@@ -137,7 +154,7 @@ input[type=range]{padding:0;accent-color:#E7BD52;height:42px;border:0;background
 <details><summary>Перевод текста на устройстве</summary><div class="opts"><div class="row"><label class="f"><span>С языка</span><select id="from"></select></label><label class="f"><span>На язык</span><select id="target"></select></label></div>
 <p class="mu">Используется переводчик браузера. Может потребоваться загрузка языковой пары.</p>
 <button class="b" id="translate">Перевести текст или выделение</button><p class="st" id="trStatus" role="status"></p><div id="translation" hidden><textarea translate="no" id="translated" aria-label="Перевод"></textarea><div class="row"><button class="b" id="trRead">В озвучку</button><button class="b" id="trSave">Скачать TXT</button></div></div></div></details></div>
-<p class="mu">Проверьте имена и числа на слух. Скачайте результат до закрытия страницы. На слабых устройствах начните с короткой записи и модели Tiny.</p></section></main>
+<p class="mu">Проверьте имена и числа на слух. Скачайте результат до закрытия страницы. На слабых устройствах начните с короткой записи и модели Tiny.</p></section></main><script type="importmap">{"imports":{"onnxruntime-web":"https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/esm/ort.min.js"}}</script>
 <script>
 (()=>{
 "use strict";
@@ -145,11 +162,12 @@ const $=id=>document.getElementById(id), txt=$("txt"),out=$("out"),S=window.spee
 const say=(id,s)=>$(id).textContent=s;
 const demo="Добрый день! Сегодня мы проверяем, как работает озвучка. В Москве светит солнце. Завтра мы поедем на поезде в Санкт-Петербург.";
 const count=t=>(t.match(/[\p{L}\d]+/gu)||[]).length;
-const demos=Array.from(document.querySelectorAll("#pro audio"));
-function pauseExamples(){for(const audio of demos)audio.pause()}
+const demos=Array.from(document.querySelectorAll("#pro figure audio"));
+function pauseExamples(){$("au").pause();for(const audio of demos)audio.pause()}
 for(const audio of demos)audio.onplay=()=>{
- stopReading();$("source").pause();for(const other of demos)if(other!==audio)other.pause()
+ stopReading();$("au").pause();$("source").pause();for(const other of demos)if(other!==audio)other.pause()
 };
+$("au").onplay=()=>{stopReading();for(const a of demos)a.pause()};
 function stats(){
  const n=count(txt.value);say("stats",txt.value.length+" / 20 000 · ≈ "+Math.ceil(n*60/145/+$("rate").value)+" с");
  say("words","Слов: "+count(out.value));$("sample").hidden=true;
@@ -261,6 +279,178 @@ $("stress").onclick=()=>{
  txt.focus();txt.setSelectionRange(l+left.length+ins.length,l+left.length+ins.length);remember();stats();
  say("accentHint",ins?"Ударение добавлено в текст. Повторное нажатие снимает знак.":"Ударение снято.")
 };
+let ort,phon,config,model,modelId,output;
+async function engine(v,profile){
+ if(model&&modelId===v)return;
+ if(model){await model.release();model=null}
+ if(!phon){
+  const lib=await import("https://cdn.jsdelivr.net/npm/@mintplex-labs/piper-tts-web@1.0.4/dist/piper-o91UDS6e.js");
+  phon=await lib.createPiperPhonemize({print:s=>{output=JSON.parse(s).phoneme_ids},locateFile:n=>"https://cdn.jsdelivr.net/npm/@diffusionstudio/piper-wasm@1.0.0/build/piper_phonemize."+(n.endsWith(".wasm")?"wasm":"data")})
+ }
+ ort=ort||await import("onnxruntime-web");ort.env.wasm.numThreads=1;ort.env.wasm.wasmPaths="https://cdnjs.cloudflare.com/ajax/libs/onnxruntime-web/1.18.0/";
+ const path="ru/ru_RU/"+v+"/medium/ru_RU-"+v+"-medium.onnx";
+ async function asset(ext){
+  const url="https://huggingface.co/rhasspy/piper-voices/resolve/"+profile.revision+"/"+path+ext;
+  let cache;try{cache=await caches.open("dsa-voices-2");const hit=await cache.match(url);if(hit)return hit}catch{}
+  const res=await fetch(url);if(!res.ok)throw Error("model");
+  if(cache)try{await cache.put(url,res.clone())}catch{}
+  return res
+ }
+ config=await (await asset(".json")).json();
+ model=await ort.InferenceSession.create(await (await asset("")).arrayBuffer(),{executionProviders:["wasm"]});modelId=v
+}
+function idsOf(text){
+ output=null;
+ phon.callMain(["-l",config.espeak.voice,"--input",JSON.stringify([{text}]),"--espeak_data","/espeak-ng-data"]);
+ if(!output)throw Error("phonemes");return output
+}
+function stressed(text){
+ const raw=text.replace(/\u0301/g,"");
+ if(!text.includes("\u0301")||config.espeak.voice!=="ru")return idsOf(raw);
+ const p=config.phoneme_id_map,key=c=>p[c][0],vowels=new Set(Array.from("aeiouɑɐɒɔəɛɜɨɪʊʌɯɵɤæ").map(key));
+ const ids=idsOf(raw).filter(n=>n!==0);
+ let start=0;
+ for(const match of text.matchAll(/[а-яё]+́[а-яё]*/giu)){
+  const word=match[0].toLowerCase(),letters=Array.from(word).filter(c=>"аеёиоуыэюя".includes(c));
+  const target=Array.from(word.split("\u0301")[0]).filter(c=>"аеёиоуыэюя".includes(c)).length-1;
+  const tokens=idsOf(word.replace("\u0301","")).filter(n=>n>2);
+  const pos=ids.findIndex((n,i)=>i>=start&&tokens.every((x,j)=>ids[i+j]===x));
+  if(pos<0||tokens.filter(n=>vowels.has(n)).length!==letters.length||target<0){stressMiss=true;continue}
+  let idx=0;const next=[];
+  for(const n of tokens){
+   if(n===key("ˈ")||n===key("ˌ"))continue;
+   if(!vowels.has(n)){next.push(n);continue}
+   const c=letters[idx];
+   if(idx===target)next.push(key("ˈ"),key(({а:"ɑ",я:"ɑ",о:"o",ё:"o",е:"e",э:"ɛ",и:"i",ы:"ɨ",у:"u",ю:"u"})[c]));
+   else next.push(c==="о"||c==="а"?key("a"):n);
+   idx++
+  }
+  ids.splice(pos,tokens.length,...next);start=pos+next.length
+ }
+ return ids.flatMap(n=>n===2?[n]:[n,0])
+}
+function wavBlob(x,sr){
+ const b=new ArrayBuffer(44+x.length*2),d=new DataView(b);
+ for(const [i,t] of [[0,"RIFF"],[8,"WAVEfmt "],[36,"data"]])for(let j=0;j<t.length;j++)d.setUint8(i+j,t.charCodeAt(j));
+ for(const [k,v] of [[4,b.byteLength-8],[16,16],[24,sr],[28,sr*2],[40,b.byteLength-44]])d.setUint32(k,v,true);
+ for(const [k,v] of [[20,1],[22,1],[32,2],[34,16]])d.setUint16(k,v,true);
+ for(let j=0;j<x.length;j++)d.setInt16(44+2*j,Math.round(32767*Math.max(-1,Math.min(1,x[j]))),true);
+ return new Blob([b],{type:"audio/wav"})
+}
+let stressMiss=false;
+async function speakWav(text,profile){
+ const ids=stressed(text),{length,noise,width}=profile;
+ const T=ort.Tensor;
+ const data={input:new T("int64",ids,[1,ids.length]),input_lengths:new T("int64",[ids.length],[1]),scales:new T("float32",[noise,length,width],[3])};
+ if(model.inputNames.includes("sid"))data.sid=new T("int64",[0],[1]);
+ const result=await model.run(data),samples=result.output.data;
+ let peak=0;for(const value of samples)peak=Math.max(peak,Math.abs(value));
+ if(peak>0.001){const gain=Math.min(5,.78/peak);for(let i=0;i<samples.length;i++)samples[i]*=gain}
+ return wavBlob(samples,config.audio.sample_rate)
+}
+
+let wavURL,cancel=false;
+$("cancelW").onclick=()=>{cancel=true;say("ns","Остановка после текущего фрагмента…")};
+async function wavJoin(blobs,items){
+ let head,len=0;const data=[];
+ for(const [i,blob] of blobs.entries()){
+  const b=await blob.arrayBuffer(),v=new DataView(b);
+  if(b.byteLength<44||v.getUint16(34,true)!==16||v.getUint16(22,true)!==1||v.getUint32(36)!==0x64617461)throw Error("Неверный формат WAV");
+  if(!head)head=new DataView(b.slice(0,44));
+  if(head.getUint32(24,true)!==v.getUint32(24,true))throw Error("Разные частоты звука");
+  data.push(b.slice(44));len+=b.byteLength-44;
+  if(i<blobs.length-1){const pause=new Int16Array(Math.round(v.getUint32(24,true)*items[i].gap/1000));data.push(pause);len+=pause.byteLength}
+ }
+ head.setUint32(4,36+len,true);head.setUint32(40,len,true);return new Blob([head.buffer,...data],{type:"audio/wav"})
+}
+$("mk").onclick=async()=>{
+ const v=$("nv").value;let text;
+ try{text=prepare(true);if(text.length>5000)throw Error("Выделите фрагмент до 5 000 знаков.")}catch(e){say("ns",e.message);return}
+ const q=parts(text);if(q.length>150){say("ns","Слишком много коротких фраз. Выделите часть текста.");return}
+ stopReading();pauseExamples();cancel=false;$("au").pause();$("mk").disabled=$("nv").disabled=$("run").disabled=true;$("cancelW").hidden=false;$("nbar").style.width="0%";
+ try{
+  say("ns","Подготовка голоса…");
+  const who=token(),grant=await requestVoice({op:"voiceStatus"}),profile=grant.profile;
+  if(!grant.access||!grant.lifetime||!profile?.voices?.includes(v)||!["denis","dmitri"].includes(v)||!/^[a-f0-9]{40}$/.test(profile.revision)){lockVoice();say("saleStatus","Проверьте доступ в кабинете.");return}
+  stressMiss=false;
+  await engine(v,profile);
+  const audio=[];
+  for(const [i,item] of q.entries()){
+   if(cancel)break;say("ns","Озвучиваю "+(i+1)+" из "+q.length);
+   audio.push(await speakWav(item.s,profile));$("nbar").style.width=(i+1)*100/q.length+"%"
+  }
+  if(cancel){say("ns","Создание отменено.");return}
+  const wav=await wavJoin(audio,q);if(cancel||who!==token())return;if(wavURL)URL.revokeObjectURL(wavURL);wavURL=URL.createObjectURL(wav);
+  $("au").src=$("dl").href=wavURL;$("dl").hidden=$("au").hidden=false;
+  $("dl").download=(text.slice(0,36).replace(/[^\p{L}\d]+/gu,"-")||"voice")+".wav";
+  say("ns","Готово · "+(wav.size/1048576).toFixed(2)+" МБ. Прослушайте перед скачиванием."+(stressMiss?" Часть ударений не удалось применить.":""))
+ }catch(e){console.warn("Piper",e);say("ns","Не удалось создать WAV. Проверьте соединение и свободную память или выберите другой голос.")}
+ finally{$("cancelW").hidden=true;$("mk").disabled=$("nv").disabled=$("run").disabled=false}
+};
+
+const token=()=>{try{return localStorage.getItem("iigry-sess")||""}catch{return ""}};
+let lastUser="",pollTimer,checking=false,polls=0,checkoutURL="";
+function lockVoice(){
+ $("fullVoice").hidden=$("buyVoice").hidden=true;checkoutURL="";
+ $("au").pause();$("au").removeAttribute("src");$("dl").removeAttribute("href");$("dl").hidden=$("au").hidden=true;
+ if(wavURL){URL.revokeObjectURL(wavURL);wavURL=""}
+ cancel=true;
+}
+async function requestVoice(b){
+ const who=token();
+ if(!who)throw Error("Войдите в личный кабинет.");
+ const r=await fetch("https://functions.yandexcloud.net/d4enbk0c6huhltqsm5av?a=u",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...b,token:who}),cache:"no-store",signal:AbortSignal.timeout(24000)});
+ const data=await r.json();
+ if(token()!==who||r.status===401)throw Error("Войдите в личный кабинет заново.");
+ if(!r.ok||data.price!=="1000.00")throw Error("Сервис покупки пока недоступен. Повторите проверку позже.");
+ return data
+}
+function checkedURL(raw){
+ if(!raw)return "";
+ const u=new URL(raw);
+ return u.protocol==="https:"&&!u.port&&!u.username&&!u.password&&/(^|\.)(yookassa|yoomoney)\.ru$/.test(u.hostname)?u.href:""
+}
+async function checkVoice(buy=false){
+ if(checking)return;
+ clearTimeout(pollTimer);checking=true;
+ $("checkVoice").disabled=$("buyVoice").disabled=true;
+ try{
+  if(lastUser!==token()){lockVoice();lastUser=token();polls=0}
+  if(!lastUser){
+   say("saleStatus","Проверяем доступность покупки…");
+   const r=await fetch("https://functions.yandexcloud.net/d4enbk0c6huhltqsm5av?a=voice",{cache:"no-store",signal:AbortSignal.timeout(8000)});
+   const j=await r.json();
+   if(!r.ok||!j.available||j.prod!=="voice-life"||!j.lifetime||j.price!=="1000.00")throw Error("offline");
+   say("saleStatus","Для покупки или восстановления доступа войдите в аккаунт.");return
+  }
+  say("saleStatus",buy?"Проверяем заказ…":"Проверяем доступ…");
+  const data=await requestVoice(buy?{op:"voiceBuy",prod:"voice-life",accept:"1000.00"}:{op:"voiceStatus"});
+  if(data.access&&data.lifetime&&data.prod==="voice-life"){
+   $("fullVoice").hidden=false;$("buyVoice").hidden=true;
+   say("saleStatus","Оплачено · бессрочный доступ");return
+  }
+  lockVoice();
+  checkoutURL=checkedURL(data.url);
+  if(data.pending){
+   say("saleStatus","Есть незавершённый платёж. После оплаты проверьте покупку.");
+   $("buyVoice").textContent="Продолжить оплату";$("buyVoice").hidden=!checkoutURL;
+   if(buy&&checkoutURL){location.assign(checkoutURL);return}
+   if(polls++<4)pollTimer=setTimeout(()=>checkVoice(),5000);
+   return
+  }
+  if(typeof WebAssembly!=="object"||!globalThis.AudioContext){say("saleStatus","Этот браузер не поддерживает создание WAV.");return}
+  $("buyVoice").hidden=false;$("buyVoice").textContent="Купить навсегда · 1 000 ₽";
+  say("saleStatus",data.canceled?"Платёж отменён.":"Покупка привяжется к текущему аккаунту.");
+ }catch(e){lockVoice();say("saleStatus",/^Войдите/.test(e.message)?e.message:"Покупка временно недоступна. Бесплатные примеры работают.")}
+ finally{checking=false;if(lastUser!==token())setTimeout(()=>checkVoice(),0);$("checkVoice").disabled=$("buyVoice").disabled=false}
+}
+$("checkVoice").onclick=()=>{polls=0;checkVoice()};
+$("buyVoice").onclick=()=>{if(confirm("Дикторская озвучка. Один платёж 1 000 ₽ за бессрочный доступ для этого аккаунта. Перейти в ЮKassa?"))checkVoice(true)};
+addEventListener("storage",e=>{if(e.key==="iigry-sess"||e.key===null){lockVoice();checkVoice()}});
+addEventListener("pageshow",e=>{if(e.persisted)checkVoice()});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&lastUser!==token())checkVoice()});
+checkVoice();
+
 let backup=null;
 function modify(text){backup=out.value;$("undo").disabled=false;out.value=text;stats()}
 function tidy(s){return s.replace(/[ \t]+/g," ").replace(/ +([.,!?;:])/g,"$1").replace(/(^|[.!?]\s+|\n+)(\p{Ll})/gu,(_,a,b)=>a+b.toUpperCase())}
@@ -462,7 +652,7 @@ $("applyCues").onclick=()=>{
 function finish(t,msg){
  if(task!==t)return;
  t.worker?.terminate();if(t.url)URL.revokeObjectURL(t.url);task=null;
- for(const k of ["run","model","file","lang","record","mode","noise","duo"])$(k).disabled=false;
+ for(const k of ["run","model","file","lang","mk","record","mode","noise","duo"])$(k).disabled=false;
  $("abort").hidden=true;$("mic").disabled=!SR;say("job",msg)
 }
 $("abort").onclick=()=>{if(task)finish(task,"Отменено. Текст сохранён в поле ниже.")};
@@ -492,7 +682,7 @@ function attach(f){
 }
 button.onclick=async()=>{
  if(localRec){endLocal();return}
- if(rec||task||waiting){say("job","Завершите текущую операцию.");return}
+ if(rec||task||$("mk").disabled||waiting){say("job","Завершите текущую операцию.");return}
  if(recorded&&!confirm("Заменить предыдущую запись? Скачайте её, если хотите сохранить."))return;
  let stream;waiting=true;busyMic(true);say("job","Ожидаю разрешения на микрофон…");stopReading();$("source").pause();pauseExamples();
  try{
@@ -523,7 +713,7 @@ $("run").onclick=async()=>{
  if(cues.length&&!confirm("Заменить текущую разбивку на субтитры?"))return;
  if(out.value.trim()&&!confirm("Добавить расшифровку в конец текущего текста?"))return;
  const translateAudio=$("mode").value==="translate",duo=$("duo").checked,denoise=$("noise").checked,sourceLang=$("lang").value;const t=task={};player.pause();stopReading();
- for(const k of ["run","model","file","lang","mic","record","mode","noise","duo"])$(k).disabled=true;
+ for(const k of ["run","model","file","lang","mic","mk","record","mode","noise","duo"])$(k).disabled=true;
  $("abort").hidden=false;say("job","Подготовка записи…");
  try{
   const ctx=new OfflineAudioContext(1,1,16000),buf=await ctx.decodeAudioData(await f.arrayBuffer());
