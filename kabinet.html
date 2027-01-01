@@ -8,9 +8,18 @@ window.IIGRY_ACC=(function(){
   const API="https://functions.yandexcloud.net/d4enbk0c6huhltqsm5av",K="iigry-sess";
   const tok=()=>{try{return localStorage.getItem(K)||""}catch(_){return ""}};
   const set=t=>{try{t?localStorage.setItem(K,t):localStorage.removeItem(K)}catch(_){}};
-  const post=async(a,body)=>{const r=await fetch(API+"?a="+a,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body||{})});let j={};try{j=await r.json()}catch(_){}return{r,j}};
+  const post=async(a,body)=>{
+    const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),a==="elogin"?35000:14000);
+    try{
+      const r=await fetch(API+"?a="+a,{method:"POST",signal:ctrl.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify(body||{})});
+      const j=await r.json().catch(()=>null);
+      if(!j||typeof j!=="object")throw new Error("Сервер не ответил. Попробуйте ещё раз.");
+      return {r,j}
+    }catch(e){if(e.name==="AbortError"||e instanceof TypeError)throw new Error("Нет ответа от сервера. Проверьте соединение и повторите попытку.");throw e}
+    finally{clearTimeout(timer)}
+  };
   async function call(op,x){const t=tok();if(!t)return{need:"login"};
-    try{const{r,j}=await post("u",Object.assign({op,token:t},x||{}));if(r.status===401){set("");return{need:"login"}}return r.ok?j:{error:j.error||"Ошибка сервера"}}catch(_){return{error:"Нет связи с сервером — попробуйте ещё раз"}}}
+    try{const{r,j}=await post("u",Object.assign({op,token:t},x||{}));if(r.status===401){if(tok()===t)set("");return{need:"login"}}return r.ok?j:{error:j.error||"Ошибка сервера"}}catch(_){return{error:"Нет связи с сервером — попробуйте ещё раз"}}}
   // Запрос с проверкой «не робот» (нужна для писем и кодов)
   async function human(a,body){let pass=window.IIGRY_PASS?await IIGRY_PASS.need():"";let x=await post(a,Object.assign({pass},body));
     if(x.r.status===401&&window.IIGRY_PASS){IIGRY_PASS.clear&&IIGRY_PASS.clear();pass=await IIGRY_PASS.need();x=await post(a,Object.assign({pass},body))}return x}
@@ -27,8 +36,8 @@ window.IIGRY_ACC=(function(){
       try{const j=await getSes();if(!/^https:\/\/t\.me\/iigry_bot\?start=in_[0-9a-f]{24}$/.test(j.link||""))throw new Error(j.error||"Нет связи с сервером.");
         ses=j;a.href=j.link;st.textContent="Нажмите кнопку — откроется Telegram. Ссылка действует 10 минут."}
       catch(e){st.textContent=(e.message||"Нет связи с сервером.")+" Обновите страницу через минуту."}}
-    async function check(){if(!ses)return;if(Date.now()-t0>10*60e3){fresh();return}
-      try{const{j}=await post("ucheck",{code:ses.code,poll:ses.poll});
+    async function check(){if(!box.isConnected){clearInterval(timer);timer=null;return}if(!ses)return;if(Date.now()-t0>10*60e3){fresh();return}
+      try{const{j}=await post("ucheck",{code:ses.code,poll:ses.poll});if(!box.isConnected)return;
         if(j.st==="ok"&&/^[A-Za-z0-9_-]{43}$/.test(j.token||"")){clearInterval(timer);timer=null;set(j.token);st.textContent="✅ Готово!";done&&done()}
         else if(j.st==="no"){st.textContent="Отменено в боте. Можно попробовать снова.";fresh()}
         else if(j.st==="gone"){st.textContent="Ссылка устарела — сделали новую.";fresh()}}catch(_){}}
@@ -36,23 +45,42 @@ window.IIGRY_ACC=(function(){
     document.addEventListener("visibilitychange",()=>{if(timer&&!document.hidden)check()});
     fresh();return box}
   // Почта или телефон: сначала код, потом вход
-  function codeFlow(kind,done){const box=mk("div");box.style.cssText="display:grid;gap:8px";
-    const em=kind==="e",i=em?inp("you@mail.ru","email",254):inp("+7 900 123-45-67","tel",20);i.autocomplete=em?"email":"tel";
+  function codeFlow(kind,done,domain=""){const box=mk("div");box.style.cssText="display:grid;gap:8px";
+    const em=kind==="e",i=em?inp(domain?"имя@"+domain:"Ваш адрес почты","email",254):inp("+7 900 123-45-67","tel",20);i.autocomplete=em?"email":"tel";
     const b=mk("button",em?"Прислать код на почту":"Прислать код","btn");b.type="button";b.style.justifySelf="start";
     const c=inp("6 цифр","text",6);c.inputMode="numeric";c.autocomplete="one-time-code";const cl=lab("Код из "+(em?"письма":"Telegram-бота"),c);cl.hidden=true;
     const go=mk("button","Войти","btn gold");go.type="button";go.hidden=true;go.style.justifySelf="start";
-    const st=mk("p",em?"Если аккаунта ещё нет — он создастся сам.":"Код придёт в Telegram-бот. Номер привязывается в кабинете.","muted");st.style.margin="0";st.setAttribute("aria-live","polite");
-    box.append(lab(em?"Почта":"Номер телефона",i),b,cl,go,st);
-    b.onclick=async()=>{b.disabled=true;st.textContent="Отправляем…";
+    const st=mk("p",em?"Код действует 10 минут. Новый адрес создаст отдельный аккаунт. Если уже входили через Telegram, сначала привяжите почту в профиле.":"Код придёт в Telegram-бот. Номер привязывается в кабинете.","muted");st.style.margin="0";st.setAttribute("aria-live","polite");
+    const label=domain?"Почта · @"+domain:em?"Почта":"Номер телефона";
+    box.append(lab(label,i),b,cl,go,st);
+    const complete=()=>{i.value=i.value.trim();if(domain&&i.value&&!i.value.includes("@"))i.value+="@"+domain};
+    if(domain)i.onblur=complete;
+    let sent="";
+    i.oninput=()=>{sent="";c.value="";go.hidden=cl.hidden=true;st.textContent=""};
+    i.onkeydown=e=>{if(e.key==="Enter")b.click()};
+    b.onclick=async()=>{
+      complete();
+      if(em&&(!i.value||!i.checkValidity()||i.value.length>254||!i.value.split("@").pop().includes("."))){st.textContent="Проверьте адрес почты.";i.focus();return}
+      if(em&&domain&&!i.value.toLowerCase().endsWith("@"+domain)&&!(domain==="yandex.ru"&&/@(ya[.]ru|yandex[.](com|by|kz))$/i.test(i.value))){
+        st.textContent="Для этого адреса выберите «Другая почта».";return}
+      b.disabled=i.readOnly=true;st.textContent="Отправляем…";
       try{const{r,j}=await human(em?"elogin":"plogin",em?{email:i.value}:{phone:i.value});
-        if(!r.ok)throw new Error(j.error||"Не получилось");st.textContent=j.note||"Код отправлен на почту. Проверьте и «Спам».";cl.hidden=false;go.hidden=false;c.focus()}
-      catch(e){st.textContent=e.message||"Нет связи с сервером"}setTimeout(()=>{b.disabled=false},em?60000:20000)};
-    go.onclick=async()=>{go.disabled=true;try{const{j}=await post(em?"echeck":"pcheck",em?{email:i.value,code:c.value.trim()}:{phone:i.value,code:c.value.trim()});
-        if(j.st==="ok"&&/^[A-Za-z0-9_-]{43}$/.test(j.token||"")){set(j.token);st.textContent="✅ Готово!";done&&done()}else st.textContent=j.error||"Не получилось"}catch(_){st.textContent="Нет связи с сервером"}go.disabled=false};
+        if(!r.ok||!j.ok)throw new Error(j.error||"Не удалось отправить код.");
+        sent=i.value;c.value="";st.textContent=j.note||(em?"Код отправлен на "+sent+". Проверьте также папку «Спам».":"Проверьте Telegram.");
+        cl.hidden=go.hidden=false;c.focus();
+        setTimeout(()=>{b.disabled=false},em?60000:20000)
+      }catch(e){b.disabled=false;st.textContent=e.message||"Нет связи с сервером"}finally{i.readOnly=false}};
+    go.onclick=async()=>{
+      if(!sent||sent!==i.value||!/^[0-9]{6}$/.test(c.value.trim())){st.textContent="Введите шесть цифр из сообщения.";return}
+      go.disabled=i.readOnly=true;
+      try{const{r,j}=await post(em?"echeck":"pcheck",em?{email:sent,code:c.value.trim()}:{phone:sent,code:c.value.trim()});
+        if(!box.isConnected)return;
+        if(r.ok&&j.st==="ok"&&/^[A-Za-z0-9_-]{43}$/.test(j.token||"")){set(j.token);st.textContent="✅ Готово!";done&&done()}else st.textContent=j.error||"Проверьте код или запросите новый."
+      }catch(_){st.textContent="Нет связи с сервером"}finally{go.disabled=i.readOnly=false}};
     c.onkeydown=e=>{if(e.key==="Enter")go.click()};return box}
   function login(done){const box=mk("div",null,"acc-login");box.style.cssText="display:grid;gap:10px";
     const tabs=mk("div");tabs.setAttribute("role","tablist");tabs.style.cssText="display:flex;gap:6px;flex-wrap:wrap";const pane=mk("div");
-    const T=[["Telegram",()=>tgFlow(async()=>(await post("ulogin",{})).j,done,"Без пароля: бот @iigry_bot спросит «Это вы?», вы нажмёте «Да» — и сайт сам вас впустит.")],["Почта",()=>codeFlow("e",done)],["Телефон",()=>codeFlow("p",done)]];
+    const T=[["Gmail",()=>codeFlow("e",done,"gmail.com")],["Яндекс Почта",()=>codeFlow("e",done,"yandex.ru")],["Другая почта",()=>codeFlow("e",done)],["Telegram",()=>tgFlow(async()=>(await post("ulogin",{})).j,done,"Без пароля: бот @iigry_bot спросит «Это вы?», вы нажмёте «Да» — и сайт сам вас впустит.")],["Телефон",()=>codeFlow("p",done)]];
     const show=n=>{[...tabs.children].forEach((x,k)=>{x.setAttribute("aria-selected",k===n);x.className="btn"+(k===n?"":" ghost")});pane.innerHTML="";pane.append(T[n][1]())};
     T.forEach((t,n)=>{const b=mk("button",t[0]);b.type="button";b.setAttribute("role","tab");b.onclick=()=>show(n);tabs.append(b)});
     box.append(tabs,pane);show(0);return box}
@@ -123,11 +151,28 @@ function tabify(b){const G=[];let cur=null;[...b.children].forEach(k=>{if(k.tagN
   const pick=n=>{pan.forEach((d,i)=>d.hidden=i!==n);[...bar.children].forEach((x,i)=>x.setAttribute("aria-selected",i===n));try{history.replaceState(null,"","#"+(KEY[G[n].h]||n))}catch(_){}};
   G.forEach((g,i)=>{const t=el("button",N[g.h]||g.h,"ktab");t.type="button";t.setAttribute("role","tab");t.onclick=()=>pick(i);bar.append(t)});
   b.innerHTML="";b.append(bar,...pan);const h=location.hash.slice(1),k=G.findIndex(g=>KEY[g.h]===h);pick(k>=0?k:Math.max(0,G.findIndex(g=>g.h==="Профиль")))}
-async function show(){const b=$("box");
+let generation=0;
+async function show(){const b=$("box"),run=++generation;
   if(!A.tok()){b.innerHTML="";const nt=el("p","Входя, вы принимаете ","muted"),l1=el("a","условия"),l2=el("a","политику данных");l1.href="./#terms";l2.href="./#privacy";nt.append(l1," и ",l2,".");b.append(el("h2","Вход и регистрация"),A.login(show),nt);return}
   if(!b.querySelector(".kload")){b.innerHTML=`<div class="kload" role="status"><div class="kspin" aria-hidden="true"></div><p class="kmsg">Открываем кабинет…</p><div class="sk sk1"></div><div class="sk sk2"></div><div class="sk sk3"></div></div>`}const kM=["Открываем кабинет…","Загружаем профиль…","Считаем статистику проектов…","Почти готово…"];let kI=0;const kT=setInterval(()=>{const m=b.querySelector(".kmsg");if(!m){clearInterval(kT);return}m.textContent=kM[Math.min(++kI,kM.length-1)]},1500);
-  const [j,pf,w]=await Promise.all([A.call("me"),A.call("prof"),A.call("ways")]);clearInterval(kT);if(j.need||pf.need){show();return}
-  b.innerHTML="";if(j.error){b.append(el("p",j.error));const r=el("button","Повторить","btn");r.type="button";r.onclick=show;b.append(r);return}
+  async function read(op){
+    const first=await A.call(op);
+    if(!first.error||!navigator.onLine||run!==generation)return first;
+    await new Promise(resolve=>setTimeout(resolve,750));
+    return run===generation?A.call(op):first
+  }
+  const [j,pf,w]=await Promise.all(["me","prof","ways"].map(read));clearInterval(kT);
+  if(run!==generation)return;
+  if(j.need||pf.need||w.need){show();return}
+  b.innerHTML="";
+  if(j.error||pf.error||w.error||!j.user||!Array.isArray(j.projects)||!Array.isArray(w.keys)){
+    const msg=el("p",navigator.onLine?(j.error||pf.error||w.error||"Сервер вернул неполные данные."):"Нет интернета. Подключитесь к сети, чтобы открыть кабинет.");
+    msg.setAttribute("role","status");
+    const retry=el("button","Повторить","btn");retry.type="button";retry.onclick=show;
+    b.append(msg,retry,el("p","Сессия сохранена. Можно повторить загрузку или войти заново.","muted"),el("h2","Войти другим способом"),A.login(show));
+    if(!navigator.onLine)window.addEventListener("online",()=>{if(run===generation&&!b.querySelector('input:not(:placeholder-shown)'))show()},{once:true});
+    return
+  }
   const u=j.user,P=pf.prof||{av:"🎮",bg:0,c:{},show:{}};P.c=P.c||{};P.show=P.show||{};
   const pv=el("div");const rp=()=>{pv.innerHTML="";pv.append(preview(nick.value.trim()||u.nick,P))};
   if(j.team){const t=el("div",null,"proj");t.style.borderColor="#E7BD52";t.append(el("h3",(j.team.role==="admin"?"👑 Вы — админ сайта":"🛡 Вы в команде сайта: "+j.team.title)));
@@ -234,7 +279,12 @@ show();
   const API="https://functions.yandexcloud.net/d4enbk0c6huhltqsm5av",PK="iigry-pass";
   const get=()=>{try{const o=JSON.parse(localStorage.getItem(PK)||"null");return o&&o.exp>Date.now()+60e3?o.v:""}catch(_){return ""}};
   let cfgP=null,scriptP=null,busy=null;
-  const cfg=()=>cfgP||(cfgP=fetch(API+"?a=cfg",{cache:"no-store"}).then(r=>r.json()).catch(()=>({captcha:""})));
+  const cfg=()=>cfgP||(cfgP=(async()=>{
+    const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),12000);
+    try{const r=await fetch(API+"?a=cfg",{cache:"no-store",signal:ctrl.signal});if(!r.ok)throw Error();return await r.json()}
+    catch(_){cfgP=null;throw Error("Не удалось загрузить проверку. Попробуйте ещё раз.")}
+    finally{clearTimeout(timer)}
+  })());
   const load=()=>scriptP||(scriptP=new Promise((ok,no)=>{const s=document.createElement("script");s.src="https://smartcaptcha.cloud.yandex.ru/captcha.js?render=onload&onload=__iigryCap";
     window.__iigryCap=ok;s.onerror=()=>{scriptP=null;no(new Error("Проверка не загрузилась. Проверьте интернет."))};document.head.appendChild(s)}));
   function overlay(){const d=document.createElement("div");d.setAttribute("role","dialog");d.setAttribute("aria-modal","true");d.setAttribute("aria-label","Проверка, что вы не робот");
