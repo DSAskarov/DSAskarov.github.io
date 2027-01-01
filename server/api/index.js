@@ -536,6 +536,31 @@ let mailerPass = "";
 async function sendMail(to, subj, text) { const pass = await smtpPass(); if (!pass) return false;
   try { if (!mailer || mailerPass !== pass) { mailer = mkMailer(pass); mailerPass = pass }
     await mailer.sendMail({ from: "«ИИгры онлайн» <" + SMTP_USER + ">", to, subject: subj, text: text + "\n\n— «ИИгры онлайн», https://dsaskarov.github.io\nЕсли вы ничего не запрашивали, просто удалите это письмо." }); return true } catch (e) { console.error("mail", e && e.message); return false } }
+// Separate transactional credentials. Never pass the legacy password to another provider.
+function codeTransport(c) {
+  if (!c || !/^[a-z0-9][a-z0-9._+-]{0,62}@dsaproject\.com$/.test(c.from) ||
+      !["yandex", "resend"].includes(c.provider) || !/^[\x21-\x7e]{8,180}$/.test(c.secret)) throw Error("mail settings");
+  const y = c.provider === "yandex";
+  return require("nodemailer").createTransport({
+    host: y ? "smtp.yandex.ru" : "smtp.resend.com", port: 465, secure: true,
+    connectionTimeout: 4000, greetingTimeout: 4000, socketTimeout: 7000,
+    auth: { user: y ? c.from : "resend", pass: c.secret }
+  });
+}
+async function codeSender() {
+  const raw = await cfgGet("code_mail_enc");
+  if (!raw) return (await smtpPass()) ? { legacy: true } : null;
+  const c = JSON.parse(smtpDec(raw));
+  return { from: c.from, transport: codeTransport(c) };
+}
+async function deliverCode(sender, to, subject, text) {
+  if (sender.legacy) return sendMail(to, subject, text);
+  try {
+    const info = await sender.transport.sendMail({ from: { name: "DSAProject", address: sender.from }, to, subject,
+      text: text + "\n\nDSAProject · https://dsaskarov.github.io/kabinet.html\nНикому не сообщайте код. Если вы его не запрашивали, удалите письмо." });
+    return !!info.accepted?.length;
+  } catch (_) { return false; }
+}
 async function authOf(k) { return (await q(`DECLARE $k AS Utf8; SELECT uid FROM uauth WHERE k=$k;`, { $k: u8(k) }))[0] || null }
 async function authsOf(uid) { const r = await q(`SELECT k, uid FROM uauth;`); return r.filter(x => x.uid === uid).map(x => x.k) }
 async function newUser(chat) { const u = { uid: crypto.randomBytes(8).toString("hex"), chat: chat || "", nick: "Автор-" + crypto.randomBytes(2).toString("hex").toUpperCase(), ts: Date.now() };
@@ -947,9 +972,9 @@ exports.handler = async (event, ctx) => {
     const lim = await limit("C:" + ip, now, 20000, 10); if (lim.err) return reply(429, { error: lim.err }, origin);
     await q(`DECLARE $ip AS Utf8; DECLARE $ts AS Uint64; DECLARE $c AS Uint64; UPSERT INTO rl (ip, ts, cnt) VALUES ($ip, $ts, $c);`, { $ip: u8("C:" + ip), $ts: u64(now), $c: u64(lim.cnt + 1) });
     if (a === "elogin") { const e = normEmail(b.email); if (!EMAIL_RE.test(e)) return reply(400, { error: "Проверьте адрес почты" }, origin);
-      if (!(await smtpPass())) return reply(503, { error: "Вход по почте включится в ближайшие дни. Пока войдите через Telegram." }, origin);
+      const sender = await codeSender(); if (!sender) return reply(503, { error: "Вход по почте включится в ближайшие дни. Пока войдите через Telegram." }, origin);
       const c = await codeMake("e:" + e); if (c.err) return reply(429, { error: c.err }, origin);
-      if (!(await sendMail(e, "Код входа на «ИИгры онлайн»: " + c.code, "Ваш код для входа: " + c.code + "\nОн действует 10 минут. Никому его не сообщайте — даже команде сайта."))) return reply(502, { error: "Не получилось отправить письмо — попробуйте позже или войдите через Telegram." }, origin);
+      if (!(await deliverCode(sender, e, "Код входа в DSAProject", "Ваш код для входа: " + c.code + "\nОн действует 10 минут. Никому его не сообщайте — даже команде сайта."))) return reply(502, { error: "Не получилось отправить письмо — попробуйте позже или войдите через Telegram." }, origin);
       return reply(200, { ok: true }, origin) }
     const ph = normPhone(b.phone); if (!ph) return reply(400, { error: "Проверьте номер: например, +7 900 123-45-67" }, origin);
     const au = await authOf("p:" + ph), u = au && (await q(`DECLARE $u AS Utf8; SELECT chat FROM users WHERE uid=$u;`, { $u: u8(au.uid) }))[0];
@@ -990,11 +1015,11 @@ exports.handler = async (event, ctx) => {
         out.push({ id: x.id, prod: x.prod, title: PRODUCTS[x.prod].title, game: PRODUCTS[x.prod].game, lic: x.prod===VOICE?undefined:licOf(x.id, x.prod), ts: num(x.ts) }) }
       return reply(200, { items: out }, origin) }
     if (op === "linkemail") { const e = normEmail(b.email); if (!EMAIL_RE.test(e)) return reply(400, { error: "Проверьте адрес почты" }, origin);
-      if (!(await smtpPass())) return reply(503, { error: "Привязка почты включится в ближайшие дни." }, origin);
+      const sender = await codeSender(); if (!sender) return reply(503, { error: "Привязка почты включится в ближайшие дни." }, origin);
       if ((await authsOf(u.uid)).filter(k => k.startsWith("e:")).length >= 2) return reply(400, { error: "К аккаунту можно привязать не больше двух почт. Отвяжите одну, чтобы добавить другую." }, origin);
       const au = await authOf("e:" + e); if (au) return reply(400, { error: au.uid === u.uid ? "Эта почта уже привязана" : "Эта почта уже привязана к другому аккаунту" }, origin);
       const c = await codeMake("le:" + u.uid + ":" + e, u.uid); if (c.err) return reply(429, { error: c.err }, origin);
-      if (!(await sendMail(e, "Код привязки почты: " + c.code, "Код, чтобы привязать эту почту к аккаунту «" + u.nick + "»: " + c.code + "\nДействует 10 минут."))) return reply(502, { error: "Не получилось отправить письмо" }, origin);
+      if (!(await deliverCode(sender, e, "Код привязки почты DSAProject", "Код, чтобы привязать эту почту к аккаунту «" + u.nick + "»: " + c.code + "\nДействует 10 минут."))) return reply(502, { error: "Не получилось отправить письмо" }, origin);
       return reply(200, { ok: true }, origin) }
     if (op === "linkemail2") { const e = normEmail(b.email), r = await codeCheck("le:" + u.uid + ":" + e, b.code); if (r.err) return reply(400, { error: r.err }, origin);
       if ((await authsOf(u.uid)).filter(k => k.startsWith("e:")).length >= 2) return reply(400, { error: "К аккаунту можно привязать не больше двух почт. Отвяжите одну, чтобы добавить другую." }, origin);
@@ -1223,6 +1248,25 @@ exports.handler = async (event, ctx) => {
       const k = String(b.key || "").trim(); if (!/^[0-9a-f]{64}$/.test(k)) return reply(400, { error: "Ключ VirusTotal — 64 символа (цифры и буквы a–f)." }, origin);
       try { const r = await fetch("https://www.virustotal.com/api/v3/urls/" + Buffer.from("https://example.com/").toString("base64url"), { headers: { "x-apikey": k }, signal: AbortSignal.timeout(8000) }); if (r.status === 401 || r.status === 403) return reply(400, { error: "VirusTotal не принял ключ." }, origin) } catch (_) {}
       await cfgSet("vt_enc", smtpEnc(k)); await mlog(who, "обновил ключ VirusTotal", ""); return reply(200, { ok: true }, origin) }
+    if (op === "codeMail") {
+      if (me.role !== "admin") return NO;
+      if (b.get) {
+        const raw = await cfgGet("code_mail_enc");
+        if (!raw) return reply(200,{enabled:false},origin);
+        const c = JSON.parse(smtpDec(raw));
+        return reply(200,{enabled:true,from:c.from,provider:c.provider},origin);
+      }
+      if (b.reset === true) {
+        await cfgSet("code_mail_enc", "");
+        await mlog(who, "вернул прежний канал отправки кодов", "");
+        return reply(200,{ok:true},origin);
+      }
+      const c = { from: String(b.from||"").trim().toLowerCase(), provider:b.provider, secret:String(b.secret||"").trim() };
+      try { await codeTransport(c).verify() } catch (_) { return reply(400,{error:"Проверьте сервис, адрес @dsaproject.com и ключ. Настройки не изменены."},origin) }
+      await cfgSet("code_mail_enc", smtpEnc(JSON.stringify(c)));
+      await mlog(who, "обновил отправителя кодов DSAProject", "");
+      return reply(200,{ok:true},origin);
+    }
     if (op === "smtp") { if (me.role !== "admin") return NO;
       if (b.get) return reply(200, { on: !!(await smtpPass()), src: SMTP_PASS ? "github" : "panel", user: SMTP_USER }, origin);
       const pw = String(b.pass || "").replace(/\s+/g, ""); if (!/^[A-Za-z0-9]{8,64}$/.test(pw)) return reply(400, { error: "Вставьте пароль приложения Яндекса: 16 латинских букв без пробелов." }, origin);
