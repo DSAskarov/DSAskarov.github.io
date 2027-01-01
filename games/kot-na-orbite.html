@@ -22,6 +22,9 @@ h1 b{color:var(--gold)}
 .hud b{font:800 1.05rem var(--f-d)}
 canvas{-webkit-touch-callout:none;width:100%;aspect-ratio:16/10;display:block;background:#05040A;border:1px solid var(--line);border-radius:14px;touch-action:none;cursor:pointer;user-select:none;-webkit-user-select:none}
 .credit{font-size:.8rem;color:var(--muted);margin:0}
+.dsa-support{display:flex;align-items:center;justify-content:center;gap:8px;order:7;width:fit-content;max-width:100%;margin:8px auto;min-height:44px;padding:8px 16px;border:1px solid #aa8740;border-radius:14px;background:#282116;color:#ffe194;font:700 15px/1.35 var(--f-b,sans-serif);text-decoration:none;text-align:center}
+.dsa-support:is(:hover,:focus-visible){background:#40341e;text-decoration:underline;text-underline-offset:3px}
+.dsa-support:focus-visible{outline:3px solid #ffdc7f;outline-offset:3px}
 </style>
 <div class="game">
   <h1>Кот на <b>орбите</b></h1>
@@ -30,6 +33,7 @@ canvas{-webkit-touch-callout:none;width:100%;aspect-ratio:16/10;display:block;ba
   <canvas id="cv" width="680" height="425" aria-label="Игровое поле. Удерживайте, чтобы лететь вверх"></canvas>
   <p class="note" style="order:5">Управление: удерживайте палец, мышь или пробел — кот включает реактивный ранец и летит вверх. Отпустите — плавно падает. Синий магнит притягивает рыбу, молоко добавляет жизнь. Три орбиты по 40 секунд, каждая быстрее прошлой.</p>
   <p class="credit">Игра площадки «ИИгры онлайн». Хотите своё продолжение? Сделайте доработку и опубликуйте её на сайте.</p>
+  <a class="dsa-support" href="../?project=p01&amp;support=1#catalog" target="_blank" rel="noopener noreferrer" title="Откроется в новой вкладке"><span aria-hidden="true">♡</span>Поддержать автора<span aria-hidden="true">↗</span></a>
 </div>
 <script>
 const cv=document.getElementById("cv"),cx=cv.getContext("2d"),W=680,H=425,$=id=>document.getElementById(id);

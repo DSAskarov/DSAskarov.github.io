@@ -44,6 +44,9 @@ h1{margin:0;font:900 clamp(1.4rem,5vw,2rem) var(--f-d)}h1 b{color:var(--gold)}
 @media(max-width:600px){.scene{aspect-ratio:3/4}.hs .l{font-size:10px;padding:1px 6px;max-width:30vw;white-space:normal;text-align:center;line-height:1.15}.map .pin{max-width:30%;font-size:10px}}
 .map .pin{max-width:24%;text-align:center;line-height:1.15}
 .inv{display:flex;gap:6px;flex-wrap:wrap;font-size:1.4rem}
+.dsa-support{display:flex;align-items:center;justify-content:center;gap:8px;order:7;width:fit-content;max-width:100%;margin:8px auto;min-height:44px;padding:8px 16px;border:1px solid #aa8740;border-radius:14px;background:#282116;color:#ffe194;font:700 15px/1.35 var(--f-b,sans-serif);text-decoration:none;text-align:center}
+.dsa-support:is(:hover,:focus-visible){background:#40341e;text-decoration:underline;text-underline-offset:3px}
+.dsa-support:focus-visible{outline:3px solid #ffdc7f;outline-offset:3px}
 </style></head><body>
 <div class="w">
   <h1>Жизнь <b>с нуля</b></h1>
@@ -58,6 +61,7 @@ h1{margin:0;font:900 clamp(1.4rem,5vw,2rem) var(--f-d)}h1 b{color:var(--gold)}
   <div class="goal" id="goal"></div>
   <div class="bar2"><div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn go" id="mapBtn" type="button">🗺 Карта города</button><button class="btn" id="restart" type="button">↻ Заново</button></div><div class="inv" id="inv" title="Ваши вещи"></div></div>
   <div class="log" id="log" aria-live="polite"></div>
+  <a class="dsa-support" href="../?project=p19&amp;support=1#catalog" target="_blank" rel="noopener noreferrer" title="Откроется в новой вкладке"><span aria-hidden="true">♡</span>Поддержать автора<span aria-hidden="true">↗</span></a>
 </div>
 <script>
 (function(){

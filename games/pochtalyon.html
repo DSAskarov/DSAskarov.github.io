@@ -23,6 +23,9 @@ canvas{width:100%;aspect-ratio:9/14;max-width:100%;max-height:70vh;object-fit:co
 .note{font-size:.85rem;color:var(--muted);margin:0}
 .credit{font-size:.8rem;color:var(--muted)}
 .credit a{color:var(--gold)}
+.dsa-support{display:flex;align-items:center;justify-content:center;gap:8px;order:7;width:fit-content;max-width:100%;margin:8px auto;min-height:44px;padding:8px 16px;border:1px solid #aa8740;border-radius:14px;background:#282116;color:#ffe194;font:700 15px/1.35 var(--f-b,sans-serif);text-decoration:none;text-align:center}
+.dsa-support:is(:hover,:focus-visible){background:#40341e;text-decoration:underline;text-underline-offset:3px}
+.dsa-support:focus-visible{outline:3px solid #ffdc7f;outline-offset:3px}
 </style>
 <div class="game">
   <h1>Звёздный <b>почтальон</b></h1>
@@ -31,7 +34,8 @@ canvas{width:100%;aspect-ratio:9/14;max-width:100%;max-height:70vh;object-fit:co
   <canvas id="cv" width="450" height="700" aria-label="Игровое поле. Нажмите, чтобы прыгнуть"></canvas>
   <p class="note" id="demoNote">Золотые марки собирайте в полёте: каждые 5 марок дают щит, а щит один раз спасает письмо от спама. Демо — 3 сектора, 15 планет: Пригород, Пояс астероидов (планеты плывут) и Туманность. Полная версия — бесконечный космос и ещё три сектора — 49 ₽.</p>
   <div id="buyBox" data-prod="post-full" data-price="49"><p class="note">Купить полную версию можно на сайте площадки: dsaskarov.github.io → «Звёздный почтальон».</p></div>
-  <p class="credit">Игра DSAskarov для площадки «ИИгры онлайн». Поддержать автора: <a href="https://boosty.to/dsaskarov" target="_blank" rel="noopener">Boosty</a> · связь: Telegram @dsaskarov</p>
+  <p class="credit">Игра DSAskarov для площадки «ИИгры онлайн». <a href="https://boosty.to/dsaskarov" target="_blank" rel="noopener">Boosty</a> · связь: Telegram @dsaskarov</p>
+  <a class="dsa-support" href="../?project=p14&amp;support=1#catalog" target="_blank" rel="noopener noreferrer" title="Откроется в новой вкладке"><span aria-hidden="true">♡</span>Поддержать автора<span aria-hidden="true">↗</span></a>
 </div>
 <script>
 const cv=document.getElementById("cv"),cx=cv.getContext("2d"),W=cv.width,H=cv.height,SEC=["Пригород","Пояс астероидов","Туманность","Глубокий космос","Окраина галактики","Край вселенной"];
@@ -54,7 +58,7 @@ function jump(){if(state==="ready"){if(FULL()&&DEMO===15)reset();state="play";re
   if(fly)return;const s=pos(),v=SPD()*2.6;ship={x:s.x,y:s.y,vx:-Math.sin(ang)*v*dir,vy:Math.cos(ang)*v*dir};fly=true}
 cv.addEventListener("pointerdown",jump);
 function hud(){document.getElementById("sec").textContent=secOf(Math.max(1,score+1))+1;document.getElementById("secT").textContent=DEMO>15?"∞":"3";document.getElementById("st").textContent=stamps;document.getElementById("sh").textContent=shield?"есть":"—"}
-addEventListener("keydown",e=>{if(e.code==="Space"||e.code==="Enter"){e.preventDefault();jump()}});
+addEventListener("keydown",e=>{if(e.target?.closest?.("a[href]"))return;if(e.code==="Space"||e.code==="Enter"){e.preventDefault();jump()}});
 function frame(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;
   clock+=dt;P.forEach(p=>{if(p.amp)p.x=Math.max(p.r+10,Math.min(W-p.r-10,p.bx+Math.sin(clock*p.w+p.ph)*p.amp))});
   if(banner>0)banner-=dt;

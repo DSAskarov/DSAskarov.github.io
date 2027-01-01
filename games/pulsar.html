@@ -28,6 +28,9 @@ kbd{border:1px solid rgba(255,255,255,.25);border-radius:6px;padding:0 6px;font:
 .ed .r button{width:34px;height:30px;border-radius:6px;border:1px solid rgba(255,255,255,.2);background:#1c1a24;cursor:pointer}.ed .r button.on{background:#E7BD52;border-color:#E7BD52}
 .ed .r span{width:22px;font-size:.75rem;color:var(--mu)}
 select{min-height:40px;border-radius:10px;background:#15131c;color:#fff;border:1px solid rgba(255,255,255,.2);font:600 14px var(--f-b);padding:0 8px}
+.dsa-support{display:flex;align-items:center;justify-content:center;gap:8px;order:7;width:fit-content;max-width:100%;margin:8px auto;min-height:44px;padding:8px 16px;border:1px solid #aa8740;border-radius:14px;background:#282116;color:#ffe194;font:700 15px/1.35 var(--f-b,sans-serif);text-decoration:none;text-align:center}
+.dsa-support:is(:hover,:focus-visible){background:#40341e;text-decoration:underline;text-underline-offset:3px}
+.dsa-support:focus-visible{outline:3px solid #ffdc7f;outline-offset:3px}
 </style></head><body>
 <div class="wrap">
   <div class="top"><h1>ПУЛЬ<b>САР</b></h1><div class="row"><button class="btn" id="snd" type="button">🔊 Звук</button></div></div>
@@ -50,6 +53,7 @@ select{min-height:40px;border-radius:10px;background:#15131c;color:#fff;border:1
     </div></div>
   </div>
   <p class="small">Очки в таблице лидеров = десятые доли секунды × множитель уровня. У «Испытания дня» своя таблица — карта одна на всех, обновляется в полночь по Москве.</p>
+  <a class="dsa-support" href="../?project=p18&amp;support=1#catalog" target="_blank" rel="noopener noreferrer" title="Откроется в новой вкладке"><span aria-hidden="true">♡</span>Поддержать автора<span aria-hidden="true">↗</span></a>
 </div>
 <script>
 (function(){
@@ -214,7 +218,7 @@ let raf=0,last=0;
 function loop(ts){const dt=last?Math.min(.034,(ts-last)/1000):0;last=ts;if(G.run&&!paused){step(dt);music()}G.shake=Math.max(0,G.shake-dt*2.5);G.flash=Math.max(0,G.flash-dt*2.2);draw();if(G.run||G.shake>0||G.flash>0)raf=requestAnimationFrame(loop)}
 // ---------- управление
 const KL=["ArrowLeft","KeyA"],KR=["ArrowRight","KeyD"];
-addEventListener("keydown",e=>{if(KL.includes(e.code)){K.l=true;if(G.run)e.preventDefault()}else if(KR.includes(e.code)){K.r=true;if(G.run)e.preventDefault()}
+addEventListener("keydown",e=>{if(e.target?.closest?.("a[href]"))return;if(KL.includes(e.code)){K.l=true;if(G.run)e.preventDefault()}else if(KR.includes(e.code)){K.r=true;if(G.run)e.preventDefault()}
   else if((e.code==="Space"||e.code==="Enter"||e.code==="KeyR")&&!$("editor").hidden===false){if(!G.run&&performance.now()-G.deadAt>400&&document.activeElement.tagName!=="SELECT"){e.preventDefault();start(G.mode)}}
   else if(e.code==="Escape"&&G.run)togglePause()});
 addEventListener("keyup",e=>{if(KL.includes(e.code))K.l=false;else if(KR.includes(e.code))K.r=false});

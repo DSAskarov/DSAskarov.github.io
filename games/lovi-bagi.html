@@ -32,6 +32,9 @@ canvas{width:100%;aspect-ratio:16/10;max-width:100%;background:linear-gradient(1
 .legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
 .credit{font-size:.8rem;color:var(--muted)}
 .credit a{color:var(--gold)}
+.dsa-support{display:flex;align-items:center;justify-content:center;gap:8px;order:7;width:fit-content;max-width:100%;margin:8px auto;min-height:44px;padding:8px 16px;border:1px solid #aa8740;border-radius:14px;background:#282116;color:#ffe194;font:700 15px/1.35 var(--f-b,sans-serif);text-decoration:none;text-align:center}
+.dsa-support:is(:hover,:focus-visible){background:#40341e;text-decoration:underline;text-underline-offset:3px}
+.dsa-support:focus-visible{outline:3px solid #ffdc7f;outline-offset:3px}
 </style>
 <div class="game">
   <h1>Лови <b>баги</b></h1>
@@ -41,7 +44,8 @@ canvas{width:100%;aspect-ratio:16/10;max-width:100%;background:linear-gradient(1
   <canvas id="cv" width="640" height="400" aria-label="Игровое поле"></canvas>
   <div class="legend"><span><i style="background:#E8333F"></i>Баг: +1</span><span><i style="background:#E7BD52"></i>Золотой баг: +5</span><span><i style="background:#4ADE95"></i>Фича: −3 и сброс серии</span><span><i style="background:#7CC4FF"></i>Кофе: всё замедляется</span><span><i style="background:#fff"></i>Хотфикс: ловит все баги на экране</span></div>
   <button class="btn" id="go">Начать игру</button>
-  <p class="credit">Игра DSAskarov для площадки «ИИгры онлайн». Поддержать автора: <a href="https://boosty.to/dsaskarov" target="_blank" rel="noopener">Boosty</a> · связь: Telegram @dsaskarov</p>
+  <p class="credit">Игра DSAskarov для площадки «ИИгры онлайн». <a href="https://boosty.to/dsaskarov" target="_blank" rel="noopener">Boosty</a> · связь: Telegram @dsaskarov</p>
+  <a class="dsa-support" href="../?project=p13&amp;support=1#catalog" target="_blank" rel="noopener noreferrer" title="Откроется в новой вкладке"><span aria-hidden="true">♡</span>Поддержать автора<span aria-hidden="true">↗</span></a>
 </div>
 <script>
 const cv=document.getElementById("cv"),cx=cv.getContext("2d"),W=cv.width,H=cv.height,$=id=>document.getElementById(id);

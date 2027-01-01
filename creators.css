@@ -1,0 +1,25 @@
+.da{--da-gold:#e7bd52;--da-line:#ffffff24;display:grid;min-width:0;gap:12px;margin:18px 0;color:#f4f4f6;line-height:1.55;text-align:left;overflow-wrap:anywhere}
+.da[hidden],.da [hidden],.da .da-row:empty,.da p:empty,.da .da-qr:empty{display:none!important}
+.da h3,.da p{margin:0}
+.da .da-content,.da .da-fields{display:grid;gap:12px;min-width:0}
+.da details{min-width:0;border:1px solid var(--da-line);border-radius:16px;padding:14px;background:#18161e}
+.da details>*+*,.da .da-card>*+*{margin-top:12px}
+.da summary{color:#fff;font-size:1.03rem;font-weight:700;cursor:pointer;line-height:1.45;padding:5px 0}
+.da summary::marker{color:var(--da-gold)}
+.da .da-card{border:1px solid var(--da-line);border-radius:12px;padding:12px;background:#100f15}
+.da .da-note{color:#c8c4d2;font-size:.93rem;line-height:1.55}
+.da .da-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.da .da-chip{display:inline-block;font-size:.84rem;padding:4px 10px;border-radius:20px;background:#e7bd5212;border:1px solid #e7bd5250;color:#ffe193;font-weight:600}
+.da .da-link{color:#ffe193;text-decoration:underline;text-underline-offset:3px;display:inline-block;padding:6px 0;max-width:100%}
+.da .da-link:hover{color:white}
+.da label{display:block;color:#edeaf7;font-size:.94rem;font-weight:600}
+.da input,.da textarea,.da select{display:block;background:#0c0b10;color:#fff;border:1px solid #ffffff40;font:400 16px/1.5 system-ui;border-radius:10px;width:100%;max-width:100%;min-width:0;margin:6px 0 0;padding:10px}
+.da textarea{min-height:90px;resize:vertical}
+.da .da-btn{cursor:pointer;display:inline-flex;justify-content:center;align-items:center;border:1px solid #ffffff35;border-radius:11px;background:#27242f;min-height:44px;font:600 .94rem/1.4 system-ui;padding:10px 14px;max-width:100%;color:#fff;white-space:normal}
+.da .da-btn.da-accent{border-color:transparent;background:linear-gradient(110deg,#d72035,#aa151f)}
+.da .da-btn:hover{border-color:var(--da-gold)}.da .da-btn:disabled{opacity:.6;cursor:progress}
+.da :focus-visible{outline:2px solid #e7bd52;outline-offset:3px}
+.da .da-qr img{width:205px;max-width:100%;height:auto;display:block;image-rendering:pixelated}
+.da code{display:block;color:#fff;padding:10px;background:#111;border-radius:8px;user-select:all;white-space:normal}
+@media(max-width:480px){.da details{padding:10px}.da .da-btn{width:100%}.da .da-card{padding:10px}}
+

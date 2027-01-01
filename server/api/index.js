@@ -512,7 +512,7 @@ const nickBad = n => n.length < 2 || n.length > 30 || RESV.test(n) || BAD.test(n
 const SMTP_PASS = env("SMTP_PASS"), SMTP_USER = env("SMTP_USER") || "askarov.dmitry@yandex.ru";
 const EMAIL_RE = /^[^\s@<>"']{1,64}@[^\s@<>"']{1,190}\.[a-zа-я]{2,24}$/i;
 const normEmail = e => clean(e, 254).toLowerCase(), normPhone = p => { let d = String(p || "").replace(/\D/g, ""); if (d.length === 11 && d[0] === "8") d = "7" + d.slice(1); if (d.length === 10 && d[0] === "9") d = "7" + d; return /^\d{10,15}$/.test(d) ? "+" + d : "" };
-const mask = k => k.startsWith("e:") ? k.slice(2).replace(/^(.{2}).*(@.*)$/, "$1…$2") : k.startsWith("p:") ? k.slice(2).replace(/^(\+\d{2}).*(\d{2})$/, "$1 … $2") : "Telegram";
+const mask = k => k.startsWith("g:") ? "Google" : k.startsWith("e:") ? k.slice(2).replace(/^(.{2}).*(@.*)$/, "$1…$2") : k.startsWith("p:") ? k.slice(2).replace(/^(\+\d{2}).*(\d{2})$/, "$1 … $2") : "Telegram";
 let mailer = null, gstatCache = null;
 // Пароль почты: из секрета GitHub или (если его нет) из админ-кабинета — хранится в базе зашифрованным AES-256-GCM
 const smtpKey = () => crypto.createHash("sha256").update((env("TG_BOT_TOKEN") || env("YK_SECRET")) + "|" + salt + "|smtp-key").digest();
@@ -536,6 +536,72 @@ let mailerPass = "";
 async function sendMail(to, subj, text) { const pass = await smtpPass(); if (!pass) return false;
   try { if (!mailer || mailerPass !== pass) { mailer = mkMailer(pass); mailerPass = pass }
     await mailer.sendMail({ from: "«ИИгры онлайн» <" + SMTP_USER + ">", to, subject: subj, text: text + "\n\n— «ИИгры онлайн», https://dsaskarov.github.io\nЕсли вы ничего не запрашивали, просто удалите это письмо." }); return true } catch (e) { console.error("mail", e && e.message); return false } }
+// Google Identity Services. Only the issuer's stable subject identifies a Google account.
+const GOOGLE_WEB_ID = /^[0-9]{4,32}-[a-zA-Z0-9_-]{10,160}\.apps\.googleusercontent\.com$/;
+let googleVerifier;
+function googleNonce(clientId, origin, mode, token, challenge) {
+  return crypto.createHmac("sha256", salt).update(JSON.stringify(["gis1",clientId,origin,mode,token,challenge])).digest("base64url");
+}
+async function googleAccount(b, origin, ip) {
+  const err = (code,error) => reply(code,{error},origin);
+  const clientId = await cfgGet("google_client_id");
+  if (b.step === "config") return reply(200,{enabled:GOOGLE_WEB_ID.test(clientId)},origin);
+  if (!GOOGLE_WEB_ID.test(clientId)) return err(503,"Вход через Google пока недоступен.");
+  if (!["login","link"].includes(b.mode)) return err(400,"Выберите способ входа.");
+  const linking = b.mode === "link", token = linking ? String(b.token || "") : "";
+  const current = linking ? await userOf(token) : null;
+  if (linking && !current) return err(401,"Войдите в профиль заново.");
+  const now=Date.now();
+  if (b.step === "start") {
+    const challenge = now + "." + crypto.randomBytes(24).toString("base64url");
+    return reply(200,{clientId,challenge,nonce:googleNonce(clientId,origin,b.mode,token,challenge)},origin);
+  }
+  const ch=String(b.challenge||""), since=Number(ch.split(".")[0]);
+  if (b.step !== "finish" || !/^\d{13}\.[\w-]{32}$/.test(ch) || since>now || now-since>300000 ||
+      typeof b.credential!=="string" || !b.credential || b.credential.length>10000)
+    return err(400,"Запрос устарел. Повторите вход.");
+  const key="G:"+ip, lim=await limit(key,now,1000,60);
+  if(lim.err)return err(429,lim.err);
+  await q(`DECLARE $ip AS Utf8; DECLARE $ts AS Uint64; DECLARE $c AS Uint64; UPSERT INTO rl (ip,ts,cnt) VALUES ($ip,$ts,$c);`,
+    {$ip:u8(key),$ts:u64(now),$c:u64(lim.cnt+1)});
+  let payload;
+  try {
+    googleVerifier ||= new (require("google-auth-library").OAuth2Client)();
+    const ticket=await googleVerifier.verifyIdToken({idToken:b.credential,audience:clientId});
+    payload=ticket.getPayload();
+    if (!payload || payload.aud!==clientId || !["accounts.google.com","https://accounts.google.com"].includes(payload.iss)
+       || !Number.isSafeInteger(payload.exp) || payload.exp*1000<=Date.now()
+       || typeof payload.sub!=="string" || !/^[a-zA-Z0-9._-]{1,255}$/.test(payload.sub)
+       || payload.nonce!==googleNonce(clientId,origin,b.mode,token,ch)) throw Error();
+  } catch (_) { return err(401,"Google не подтвердил вход. Повторите попытку."); }
+  // Unique insert consumes each challenge once, including under concurrent submissions.
+  try {
+    await q(`DECLARE $c AS Utf8; DECLARE $e AS Uint64;
+      INSERT INTO ulogin (code,ph,st,uid,exp) VALUES ($c,""u,"google-used"u,""u,$e);`,
+      {$c:u8("gis:"+payload.nonce),$e:u64(since+300000)});
+  } catch (_) {return err(409,"Запрос уже обработан или недоступен. Повторите вход.");}
+  const k="g:"+payload.sub, known=await authOf(k);
+  if (known && linking && known.uid!==current.uid) return err(409,"Этот аккаунт Google уже привязан к другому профилю.");
+  let uid=known?.uid || current?.uid;
+  if (!known) {
+    if (linking && (await authsOf(uid)).some(v=>v.startsWith("g:"))) return err(409,"В профиле уже есть Google.");
+    if (!linking && payload.email_verified===true && payload.email && await authOf("e:"+normEmail(payload.email)))
+      return err(409,"Сначала войдите привычным способом и привяжите Google в разделе «Вход».");
+    // Atomic inserts, never replace an existing binding, never store the email, token or avatar.
+    const add=!linking;
+    if(add) uid=crypto.randomBytes(8).toString("hex");
+    const params={$k:u8(k),$u:u8(uid),$ts:u64(now)};
+    if(add)params.$n=u8("Автор-"+crypto.randomBytes(2).toString("hex").toUpperCase());
+    try {
+      await q(`DECLARE $k AS Utf8; DECLARE $u AS Utf8; DECLARE $ts AS Uint64;
+        ${add ? 'DECLARE $n AS Utf8; INSERT INTO users (uid,chat,nick,ts) VALUES ($u,""u,$n,$ts);' : ''}
+        INSERT INTO uauth (k,uid,ts) VALUES ($k,$u,$ts);`, params);
+    } catch (_) {return err(409,"Не удалось сохранить привязку. Повторите вход.");}
+  }
+  if(linking)return reply(200,{ok:true},origin);
+  if(await isBanned(uid))return err(403,"Вход ограничен.");
+  return reply(200,{st:"ok",token:await newSession(uid)},origin);
+}
 async function authOf(k) { return (await q(`DECLARE $k AS Utf8; SELECT uid FROM uauth WHERE k=$k;`, { $k: u8(k) }))[0] || null }
 async function authsOf(uid) { const r = await q(`SELECT k, uid FROM uauth;`); return r.filter(x => x.uid === uid).map(x => x.k) }
 async function newUser(chat) { const u = { uid: crypto.randomBytes(8).toString("hex"), chat: chat || "", nick: "Автор-" + crypto.randomBytes(2).toString("hex").toUpperCase(), ts: Date.now() };
@@ -554,7 +620,43 @@ async function codeCheck(k, c) { const r = (await q(`DECLARE $k AS Utf8; SELECT 
   await q(`DECLARE $k AS Utf8; DELETE FROM ucode WHERE k=$k;`, { $k: u8(k) }); return { ok: true, uid: r.uid } }
 const AV = ["🎮", "🦊", "🐱", "🐼", "🦉", "🐉", "👾", "🤖", "🚀", "🌟", "🎧", "🧩"];
 const ROLE = { player: "Игрок", author: "Автор", both: "Игрок и автор" };
+// Only accept the bounded baseline JPEG produced by the profile cropper.
+// Check dimensions, segments and end marker without native image dependencies.
+function validAvatarJPEG(src) {
+  const prefix = "data:image/jpeg;base64,";
+  if (typeof src !== "string" || !src.startsWith(prefix) || src.length > prefix.length + 65536) return false;
+  const data = src.slice(prefix.length), bytes = Buffer.from(data, "base64");
+  if (bytes.length < 128 || bytes.toString("base64") !== data || bytes.readUInt16BE(0) !== 0xffd8) return false;
+  let frame = false, qtable = false, huffman = false;
+  for (let pos = 2; pos + 4 <= bytes.length;) {
+    if (bytes[pos++] !== 0xff) return false;
+    const tag = bytes[pos++], len = bytes.readUInt16BE(pos);
+    if (len < 2 || pos + len > bytes.length) return false;
+    if (tag === 0xe0) {
+      if (len !== 16 || bytes.toString("latin1", pos + 2, pos + 7) !== "JFIF\0") return false;
+    } else if (tag === 0xdb) qtable = true;
+    else if (tag === 0xc4) huffman = true;
+    else if (tag === 0xc0) {
+      if (frame || len !== 17 || bytes[pos + 2] !== 8 || bytes[pos + 7] !== 3 ||
+          bytes.readUInt16BE(pos + 3) !== 192 || bytes.readUInt16BE(pos + 5) !== 192) return false;
+      frame = true;
+    } else if (tag === 0xda) {
+      if (!frame || !qtable || !huffman || len !== 12 || bytes[pos + 2] !== 3) return false;
+      const start = pos + len;
+      for (let i = start; i < bytes.length - 1; i++) {
+        if (bytes[i] !== 0xff) continue;
+        const next = bytes[++i];
+        if (next === 0x00) continue;
+        return next === 0xd9 && i === bytes.length - 1 && i > start + 1;
+      }
+      return false;
+    } else return false;
+    pos += len;
+  }
+  return false;
+}
 function profClean(b) { const o = {}, c = b.c || {}, sh = b.show || {}, t = (v, n) => { const x = clean(v, n); return BAD.test(x) ? "" : x };
+  if (validAvatarJPEG(b.avatar)) o.avatar = b.avatar;
   o.av = AV.includes(b.av) ? b.av : AV[0]; o.bg = Math.min(5, Math.max(0, Math.round(Number(b.bg)) || 0));
   o.about = t(b.about, 500); o.city = t(b.city, 60); o.hob = t(b.hob, 200); o.genres = t(b.genres, 200); o.role = ROLE[b.role] ? b.role : "";
   const age = Math.round(Number(b.age)); o.age = age >= 6 && age <= 120 ? age : "";
@@ -566,6 +668,322 @@ function profClean(b) { const o = {}, c = b.c || {}, sh = b.show || {}, t = (v, 
 async function profOf(uid) { const r = (await q(`DECLARE $u AS Utf8; SELECT j FROM uprof WHERE uid=$u;`, { $u: u8(uid) }))[0]; try { return r ? JSON.parse(r.j) : null } catch (_) { return null } }
 const NEED = { error: "Подтвердите, что вы не робот.", need: "captcha" };
 const parse = event => { try { return JSON.parse(event.isBase64Encoded ? Buffer.from(event.body || "", "base64").toString() : event.body || "{}") || {} } catch (_) { return null } };
+
+// Author pilot. All decisions use account IDs. Only the server can assign badges.
+const studioKey="dsa:creators:1";
+function authorCheck(ok,message,status=400){if(!ok)throw Object.assign(new Error(message),{authorStatus:status})}
+const isPid=v=>typeof v==="string"&&/^[a-zA-Z0-9:_-]{1,40}$/.test(v);
+function studioMonths(t,n){
+ const d=new Date(t+10800000),day=d.getUTCDate();
+ d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()+n);
+ d.setUTCDate(Math.min(day,new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate()));
+ return d.getTime()-10800000;
+}
+async function studioRead(){
+ const raw=await cfgGet(studioKey);
+ return {raw,s:raw?JSON.parse(raw):{version:0,founders:[],reserved:[],grants:[],claims:[],teams:[],contracts:[],history:[]}}
+}
+async function studioCommit(raw,s){
+ s.version++;s.revision=crypto.randomBytes(12).toString("hex");
+ const data=JSON.stringify(s);
+ authorCheck(Buffer.byteLength(data)<750000,"Лимит пилота. Обратитесь к администратору.",503);
+ const p={$k:u8(studioKey),$v:u8(data)};
+ try{
+  if(raw)await q("DECLARE $k AS Utf8; DECLARE $v AS Utf8; DECLARE $old AS Utf8; UPDATE cfg SET v=$v WHERE k=$k AND v=$old;",{...p,$old:u8(raw)});
+  else await q("DECLARE $k AS Utf8; DECLARE $v AS Utf8; INSERT INTO cfg (k,v) VALUES ($k,$v);",p)
+ }catch(e){if(await cfgGet(studioKey)===raw)throw e}
+ authorCheck(await cfgGet(studioKey)===data,"Данные обновились. Обновите список перед продолжением.",409)
+}
+function studioURL(kind,value){
+ if(kind==="work"){
+  const link=typeof value==="string"?value.trim():"";let release;
+  try{release=new URL(link)}catch(_){}
+  authorCheck(link.length<=350&&/^https:\/\//i.test(link)&&release&&release.protocol==="https:"&&release.hostname&&!release.username&&!release.password,
+   "Укажите публичную HTTPS-ссылку на релиз без логина и пароля.");
+  return release.href
+ }
+ const v=clean(value,350);let url;
+ try{url=new URL(v)}catch(_){}
+ authorCheck(url&&url.protocol==="https:"&&!url.username&&!url.password&&!url.port&&!url.search&&!url.hash&&url.pathname!=="/","Нужна публичная HTTPS-ссылка без параметров и паролей.");
+ const host=url.hostname.replace(/^www\./,"");
+ if(kind==="channel")authorCheck(["t.me","youtube.com","vk.com","vk.ru","rutube.ru","github.com"].includes(host),"Укажите канал Telegram, VK, YouTube, Rutube или профиль GitHub.");
+ if(kind==="support")authorCheck(["boosty.to","ko-fi.com"].includes(host)&&/^\/[\w.-]+\/?$/.test(url.pathname),"Укажите публичный профиль Boosty или Ko-fi.");
+ url.hostname=host;return url.href.replace(/\/$/,"")
+}
+function studioModel(s,users,now){
+ const byId=new Map(users.map(x=>[x.uid,x.nick])),nick=id=>byId.get(id)||"Удалённый аккаунт";
+ function find(n){
+  const found=users.filter(x=>String(x.nick||"").toLowerCase()===clean(n,30).replace(/^@/,"").toLowerCase()&&!/^Автор-/i.test(x.nick));
+  authorCheck(found.length===1,"Проверьте ник участника. Нужен активный профиль с постоянным ником.");return found[0].uid
+ }
+ const founder=id=>s.founders.find(x=>x.uid===id);
+ const works=id=>s.claims.filter(c=>c.kind==="work"&&c.uid===id&&verified(c));
+ const verified=c=>c.status==="verified"&&byId.has(c.uid)&&(!c.expires||c.expires>now);
+ const active=id=>Math.max(founder(id)?.until||0,s.grants.find(g=>g.uid===id)?.until||0);
+ const primary=c=>c.kind==="work"&&(c.role==="Автор"||c.role==="Доработка");
+ // Only a moderator can establish an edge. Pin the actual proof, not a mutable nickname.
+ // Walking an edge fails closed when the owner, the proof or the review changes.
+ function lineage(pid,child=""){
+  const chain=[],seen=new Set(child?[child]:[]);
+  let expected=null;
+  while(isPid(pid)&&!seen.has(pid)){
+   seen.add(pid);
+   const claims=s.claims.filter(c=>c.kind==="work"&&c.pid===pid);
+   if(claims.some(c=>c.status==="disputed"))return null;
+   const authors=claims.filter(c=>primary(c)&&verified(c));
+   if(authors.length!==1)return null;
+   const author=authors[0];
+   if(expected&&expected!==author.id)return null;
+   chain.push(author);
+   if(author.role==="Автор")return chain;
+   if(!author.parentProof)return null;
+   expected=author.parentProof;pid=author.parent
+  }
+  return null
+ }
+ const projectBlocked=pid=>!lineage(pid);
+ const roles=(id,pid)=>works(id).filter(c=>c.pid===pid);
+ function enroll(id,manual=false){
+  if(founder(id))return;
+  const slot=s.reserved.includes(id);
+  if(!slot&&s.founders.length+s.reserved.length>=10){authorCheck(!manual,"Все десять мест уже распределены.");return}
+  if(works(id).length){
+   s.reserved=s.reserved.filter(x=>x!==id);s.founders.push({uid:id,number:s.founders.length+1,until:studioMonths(now,6)})
+  }else if(manual&&!slot)s.reserved.push(id)
+ }
+ function summary(id,pid){
+  const linked=s.claims.filter(c=>c.uid===id&&verified(c)), projects=works(id);
+  const channel=linked.find(c=>c.kind==="channel"),support=linked.find(c=>c.kind==="support");
+  const blocked=pid?!projects.some(c=>c.pid===pid)||projectBlocked(pid):!projects.some(p=>!projectBlocked(p.pid));
+  return {nick:nick(id),number:founder(id)?.number,until:active(id),channel:channel?.url,fee:active(id)>now?0:1,
+   support:!blocked&&projects.length&&active(id)>now?support?.url:undefined,blocked,teams:s.teams.filter(t=>t.members.includes(id)).map(t=>({name:t.name,members:t.members.filter(i=>byId.has(i)).map(nick)})),
+   projects:projects.map(c=>({pid:c.pid,role:c.role,parent:c.parent||undefined,blocked:projectBlocked(c.pid)}))}
+ }
+ function audit(action,id){s.history.push({action,id,ts:now});s.history=s.history.slice(-100)}
+ // Combine repeated contributors by account, including a creator who revises their own work.
+ function validDeal(d){
+  const chain=lineage(d.pid);
+  if(!chain||chain[0].uid!==d.owner||chain.length!==d.chain?.length||chain.some((c,i)=>d.chain[i]!==c.id))return false;
+  const versions=new Set(chain.map(c=>c.pid));
+  return d.parts.every(p=>versions.has(p.pid)&&s.claims.some(c=>c.kind==="work"&&c.id===p.proof&&verified(c)&&c.uid===p.uid&&c.pid===p.pid))
+ }
+ const terms=d=>({id:d.id,pid:d.pid,net:d.net,total:d.total,platform:d.platform,creator:nick(d.owner),status:!validDeal(d)?"blocked":d.status,parts:d.parts.map(p=>({nick:nick(p.uid),pid:p.pid,amount:p.amount,percent:p.percent,agreed:d.yes.includes(p.uid)}))});
+ function read(id,admin){
+  if(admin)return {version:s.version,founders:s.founders.map(f=>({nick:nick(f.uid),number:f.number,until:f.until})),reserved:s.reserved.map(nick),
+   claims:s.claims.map(({uid,...c})=>({...c,nick:nick(uid)})),grants:s.grants.map(g=>({nick:nick(g.uid),until:g.until}))};
+  const info=summary(id);
+  for(const proj of info.projects){
+   if(proj.role!=="Доработка"||proj.blocked)continue;
+   const chain=lineage(proj.pid),root=chain.at(-1),seen=new Set([id]),others=[];
+   for(const c of chain.slice(1).reverse()){
+    if(seen.has(c.uid))continue;
+    seen.add(c.uid);others.push(c)
+   }
+   const count=others.filter(c=>c!==root).length;
+   proj.suggestions=others.map((c,i)=>({nick:nick(c.uid),pid:c.pid,
+     percent:c===root?10:Math.max(1,Math.floor(10/count)+Number(i-Number(root.uid!==id)<10%count))}))
+  }
+  return {version:s.version,...info,reserved:s.reserved.includes(id),
+   claims:s.claims.filter(c=>c.uid===id).map(({uid,...c})=>c),
+   studios:s.teams.filter(t=>t.members.includes(id)||t.invites.includes(id)).map(t=>({id:t.id,name:t.name,owner:t.owner===id,invited:t.invites.includes(id),members:t.members.map(nick),waiting:t.owner===id?t.invites.map(nick):[]})),
+   deals:s.contracts.filter(d=>d.parts.some(p=>p.uid===id)).map(d=>({...terms(d),voted:d.yes.includes(id)}))}
+ }
+ function act(b,id,admin){
+  const action=b.action,uid=()=>crypto.randomBytes(10).toString("hex");
+  authorCheck(b.version===s.version,"Список изменился. Обновите данные.",409);
+  if(admin){
+   if(action==="review"){
+    const c=s.claims.find(x=>x.id===b.id);authorCheck(c&&byId.has(c.uid),"Заявка не найдена.");
+    authorCheck(["verified","disputed","rejected"].includes(b.status),"Неизвестный статус.");
+    if(b.status==="verified"){
+     authorCheck(!c.expires||c.expires>now,"Срок кода истёк. Нужна новая заявка.");
+     if(c.kind!=="work")authorCheck(!s.claims.some(x=>x.uid!==c.uid&&x.kind===c.kind&&x.url.toLowerCase()===c.url.toLowerCase()&&verified(x)),"Эта ссылка уже закреплена за другим профилем.");
+     else {
+      authorCheck(!s.claims.some(x=>x!==c&&x.kind==="work"&&x.pid===c.pid&&x.status==="disputed"),"Сначала разрешите спор по проекту.");
+      if(primary(c)){
+       authorCheck(!s.claims.some(x=>x!==c&&primary(x)&&x.pid===c.pid&&verified(x)),"У проекта уже есть основной автор. Проверьте роль участника.");
+       if(c.role==="Доработка"){
+        const ancestors=lineage(c.parent,c.pid);
+        authorCheck(ancestors,"Нужна подтверждённая основа без споров или циклов. Проверьте предыдущие версии.");
+        c.parentProof=ancestors[0].id
+       }
+      }
+     }
+     c.expires=c.kind==="work"?0:now+90*86400000
+    }
+    c.status=b.status;c.reason=clean(b.reason,240);c.updated=now;
+    if(c.kind==="work"&&c.status==="verified")enroll(c.uid);
+    audit(action+":"+c.status,c.id);return
+   }
+   const target=find(b.nick);
+   if(action==="unreserve"){s.reserved=s.reserved.filter(x=>x!==target);audit(action,target);return}
+   authorCheck(action==="benefit"&&Number.isInteger(b.months)&&b.months>=0&&b.months<=36,"Длительность от 0 до 36 месяцев.");
+   if(b.founder===true)enroll(target,true);
+   s.grants=s.grants.filter(g=>g.uid!==target);if(b.months)s.grants.push({uid:target,until:studioMonths(now,b.months)});
+   audit(action+":"+b.months,target);return
+  }
+  authorCheck(id&&byId.has(id)&&!/^Автор-/.test(nick(id)),"Выберите постоянный ник в профиле.");
+  if(action==="claim"){
+   const kind=b.kind,work=kind==="work";authorCheck(["work","channel","support"].includes(kind),"Тип проверки не выбран.");
+   const url=studioURL(kind,b.url),pid=work?b.pid:"",role=work?b.role:"",note=clean(b.note,400);
+   authorCheck(!work||(isPid(pid)&&["Автор","Доработка","Соавтор","Перевод","Графика","Звук"].includes(role)&&note.length>=8),"Укажите ID работы, роль и основание прав.");
+   const parent=role==="Доработка"?b.parent:"";
+   if(role==="Доработка"){
+    authorCheck(isPid(parent)&&parent!==pid,"Укажите ID предыдущей версии, отличный от ID доработки.");
+    // Parent releases may still be under review. Approval always requires a complete lineage.
+    const known=lineage(parent);
+    authorCheck(!known||!known.some(c=>c.pid===pid),"Версия не может быть основана на собственной доработке.")
+   }
+   const old=s.claims.find(c=>c.uid===id&&c.kind===kind&&c.pid===pid);
+   authorCheck(!old||old.status!=="disputed","Сначала решите спор с модератором.");
+   authorCheck(!old||!work||old.status!=="verified","Изменение подтверждённой роли возможно через модератора.");
+   authorCheck(old||s.claims.filter(c=>c.uid===id).length<35,"Лимит заявок на аккаунт.");
+   if(old)s.claims=s.claims.filter(c=>c!==old);
+   s.claims.push({id:uid(),kind,url,pid,role,parent,note,uid:id,status:"pending",updated:now,code:work?"":"DSA-"+crypto.randomBytes(7).toString("hex"),expires:work?0:now+7*86400000});return
+  }
+  if(action==="remove"){
+   const c=s.claims.find(c=>c.uid===id&&c.id===b.id);
+   authorCheck(c&&c.status!=="disputed"&&(c.kind!=="work"||c.status!=="verified"),"Обратитесь к модератору.");
+   s.claims=s.claims.filter(x=>x!==c);return
+  }
+  if(action==="create"){
+   const name=clean(b.name,48);authorCheck(name.length>=2&&!BAD.test(name)&&!RESV.test(name)&&!LINK.test(name),"Укажите подходящее название студии.");
+   authorCheck(!s.teams.some(t=>t.owner===id||t.name.toLowerCase()===name.toLowerCase()),"Вы уже создали студию или это имя занято.");
+   s.teams.push({name,id:uid(),owner:id,members:[id],invites:[]});return
+  }
+  if(["invite","join","decline","leave","kick","disband"].includes(action)){
+   const t=s.teams.find(x=>x.id===b.id);authorCheck(t,"Студия не найдена.");
+   if(action==="join"||action==="decline"){
+    authorCheck(t.invites.includes(id),"Приглашение недействительно.");
+    t.invites=t.invites.filter(x=>x!==id);if(action==="join")t.members.push(id);return
+   }
+   if(action==="leave"){authorCheck(t.owner!==id&&t.members.includes(id),"Только для участника.");t.members=t.members.filter(x=>x!==id);return}
+   authorCheck(t.owner===id,"Только для создателя студии.",403);
+   if(action==="disband"){s.teams=s.teams.filter(x=>x!==t);return}
+   const target=find(b.nick);authorCheck(target!==id,"Укажите другого участника.");
+   if(action==="kick"){t.members=t.members.filter(x=>x!==target);t.invites=t.invites.filter(x=>x!==target);return}
+   authorCheck(t.members.length+t.invites.length<20&&!t.members.includes(target)&&!t.invites.includes(target),"Участник уже приглашён или студия заполнена.");
+   t.invites.push(target);return
+  }
+  if(action==="propose"){
+   const chain=lineage(b.pid);
+   authorCheck(chain&&chain[0].uid===id,"Сначала подтвердите авторство продаваемой версии и всей цепочки.");
+   const own=chain[0],root=chain.at(-1),versions=new Set(chain.map(c=>c.pid));
+   const mandatory=new Set(chain.slice(1).map(c=>c.uid));mandatory.delete(id);
+   authorCheck(Number.isInteger(b.net)&&b.net>=100&&b.net<=10000000&&Array.isArray(b.parts)&&b.parts.length<=24,"Проверьте желаемый доход и участников.");
+   const participants=new Set([id]);let sum=0;
+   const parts=b.parts.map(x=>{
+    const member=find(x?.nick);const proof=roles(member,x.pid)[0];
+    authorCheck(proof&&versions.has(x.pid)&&!participants.has(member),"Укажите каждого участника один раз и только с подтверждённой работой в этой цепочке.");
+    if(mandatory.has(member))authorCheck(chain.some(c=>c.id===proof.id),"Укажите ID версии, где участник — основной автор.");
+    participants.add(member);
+    authorCheck(Number.isInteger(x.percent)&&x.percent>=1&&x.percent<=80,"Укажите целые проценты.");sum+=x.percent;
+    return {uid:member,proof:proof.id,pid:x.pid,percent:x.percent}
+   });
+   authorCheck(root.uid===id||parts.some(x=>x.uid===root.uid&&x.percent>=10),"Добавьте автора оригинала с долей от 10%.");
+   authorCheck([...mandatory].every(member=>participants.has(member)),"Добавьте всех авторов промежуточных версий. Для повторяющихся имён укажите общую долю.");
+   authorCheck(sum<=80,"Автору новой версии должно остаться не менее 10%.");
+   const total=Math.round(b.net*100/(90-sum)),platform=Math.round(total/10);
+   let left=total-platform-b.net;
+   parts.forEach((x,i)=>{x.amount=i===parts.length-1?left:Math.round(total*x.percent/100);left-=x.amount;authorCheck(x.amount>0,"Сумма слишком мала для этих долей.")});
+   authorCheck(!left&&total<=10000000,"Цена выше лимита или не делится. Проверьте сумму.");
+   parts.push({uid:id,pid:b.pid,proof:own.id,percent:90-sum,amount:b.net});
+   s.contracts=s.contracts.filter(d=>d.owner!==id||d.pid!==b.pid||d.status==="agreed");
+   s.contracts.push({id:uid(),owner:id,pid:b.pid,chain:chain.map(c=>c.id),net:b.net,total,platform,parts,yes:[id],status:parts.length===1?"agreed":"pending"});
+   if(parts.length===1)s.contracts=s.contracts.filter(d=>d===s.contracts.at(-1)||d.pid!==b.pid||d.owner!==id);
+   return
+  }
+  const d=s.contracts.find(d=>d.id===b.id);
+  authorCheck(d&&d.status==="pending"&&validDeal(d)&&d.parts.some(p=>p.uid===id)&&!d.yes.includes(id)&&["agree","refuse"].includes(action),"Предложение недоступно.");
+  if(action==="refuse"){d.status="refused";return}
+  d.yes.push(id);
+  if(d.parts.every(p=>d.yes.includes(p.uid))){
+   d.status="agreed";s.contracts=s.contracts.filter(x=>x===d||x.pid!==d.pid||x.owner!==d.owner)
+  }
+ }
+ const price=pid=>s.contracts.find(d=>d.pid===pid&&d.status==="agreed"&&validDeal(d))?.total;
+ return {act,read,summary,find,verified,price}
+}
+async function studioAPI(b,u,admin,origin,publicRead=false){
+ try{
+  const {s,raw}=await studioRead();
+  if(publicRead&&!s.claims.length)return reply(200,{items:[]},origin);
+  const users=await q("SELECT uid, nick FROM users;");
+  const model=studioModel(s,users,Date.now());
+  if(publicRead){
+   if(b.nick){const id=model.find(b.nick);return reply(200,{items:[model.summary(id)]},origin)}
+   authorCheck(isPid(b.pid),"Укажите проект.");
+   const items=s.claims.filter(c=>c.kind==="work"&&c.pid===b.pid&&model.verified(c)).map(c=>({...model.summary(c.uid,b.pid),role:c.role,parent:c.parent||undefined}));
+   if(items.length)items[0].quote=model.price(b.pid);
+   return reply(200,{items},origin)
+  }
+  if(b.action==="list"){
+   const data=model.read(u?.uid,admin);
+   if(admin&&data.claims.length){
+    const google=new Set((await q("SELECT uid FROM uauth WHERE k LIKE 'g:%'u;")).map(x=>x.uid));
+    const links=new Set(s.claims.filter(c=>google.has(c.uid)).map(c=>c.id));
+    data.claims.forEach(c=>{c.googleLinked=links.has(c.id)})
+   }
+   return reply(200,data,origin)
+  }
+  model.act(b,u?.uid,admin);await studioCommit(raw,s);
+  return reply(200,{ok:true},origin)
+ }catch(e){if(e.authorStatus)return reply(e.authorStatus,{error:e.message},origin);throw e}
+}
+
+
+// A project code can be public. The inbox ticket number must remain private.
+const studioCode=id=>"new-"+crypto.createHash("sha256").update("project:"+id).digest("hex").slice(0,20);
+function studioSubmission(b,id,acc,s,now){
+ authorCheck(typeof b.license==="string"&&b.license.trim().length>=10&&b.license.length<=240,
+  "Укажите ссылку на релиз и основание прав в обновлённой форме публикации.");
+ const pid=studioCode(id);
+ studioModel(s,[acc],now).act({version:s.version,action:"claim",kind:"work",pid,url:b.proof,note:b.license,role:b.parent?"Доработка":"Автор",parent:b.parent},acc.uid,false);
+ return pid
+}
+function studioMatch(s,id,o){
+ return o&&s.claims.find(c=>c.kind==="work"&&c.uid===o.uid&&c.status==="verified"&&
+   ["Автор","Доработка"].includes(c.role)&&(c.pid===(o.pid||studioCode(id))||c.publication===studioCode(id)))
+}
+async function studioReviewOK(id){
+ const o=(await q("DECLARE $id AS Utf8; SELECT uid,pid FROM own WHERE id=$id;",{$id:u8(id)}))[0];
+ const {s}=await studioRead(),c=studioMatch(s,id,o);
+ return c&&studioModel(s,await q("SELECT uid, nick FROM users;"),Date.now()).summary(c.uid,c.pid).blocked===false
+}
+async function studioAttach(id,o,pid){
+ const {raw,s}=await studioRead(),c=studioMatch(s,id,o);
+ authorCheck(c&&!studioModel(s,await q("SELECT uid, nick FROM users;"),Date.now()).summary(c.uid,c.pid).blocked,
+   "Сначала подтвердите работу в разделе авторов и разрешите споры.",409);
+ if(c.pid===pid)return;
+ authorCheck(!o.pid&&c.pid===studioCode(id)&&!pid.startsWith("new-"),"Уже привязанная работа требует отдельной проверки.",409);
+ authorCheck(!s.claims.some(x=>x.pid===pid||x.parent===pid&&x.status==="verified"),"Этот ID уже занят. Проверьте проект.",409);
+ const old=c.pid;
+ for(const x of s.claims){
+  if(x.pid===old){x.pid=pid;x.publication=old}
+  if(x.parent===old)x.parent=pid
+ }
+ for(const d of s.contracts){
+  if(d.pid===old)d.pid=pid;
+  for(const x of d.parts)if(x.pid===old)x.pid=pid
+ }
+ await studioCommit(raw,s)
+}
+async function studioForget(id){
+ const {raw,s}=await studioRead();
+ if(!raw)return;
+ const before=JSON.stringify(s);
+ s.claims=s.claims.filter(c=>c.uid!==id);
+ s.contracts=s.contracts.filter(d=>!d.parts.some(p=>p.uid===id));
+ s.teams=s.teams.filter(t=>t.owner!==id);
+ for(const t of s.teams){
+  t.members=t.members.filter(x=>x!==id);t.invites=t.invites.filter(x=>x!==id)
+ }
+ s.grants=s.grants.filter(g=>g.uid!==id);s.reserved=s.reserved.filter(x=>x!==id);
+ s.history=s.history.filter(x=>x.id!==id);
+ for(const f of s.founders)if(f.uid===id)f.uid=null;
+ if(before!==JSON.stringify(s))await studioCommit(raw,s)
+}
+
 
 // Append-only revisions, each INSERT requires the next unused key.
 const newsPrefix="dsa:news:v1:";
@@ -800,6 +1218,7 @@ exports.handler = async (event, ctx) => {
   try { try { await db(ctx) } catch (_) { await new Promise(r => setTimeout(r, 700)); await db(ctx) } } catch (e) { console.error("db", e && e.message); return reply(503, { error: "Сервер просыпается, попробуйте через минуту", detail: process.env.DEBUG === "1" ? String(e && e.message).slice(0, 300) : undefined, tok: process.env.DEBUG === "1" ? !!(ctx && ctx.token) : undefined }, origin) }
 
   if(a==="voice"&&method==="GET")return reply(200,{prod:VOICE,price:voicePrice,lifetime:true,available:!!(YK_SECRET&&YK_SHOP)},origin);
+  if(a==="creators"&&method==="GET")return await studioAPI(qs,null,false,origin,true);
   if (a === "news" && method === "GET") return reply(200,await newsFeed(),origin);
   if (a === "status" && method === "GET") { let m = {}; try { m = JSON.parse(await cfgGet("maint") || "{}") } catch (_) {}
     const on = !!(m.on && m.until > Date.now()); return reply(200, { maint: on, until: on ? m.until : 0, text: on ? m.text || "" : "" }, origin) }
@@ -925,6 +1344,7 @@ exports.handler = async (event, ctx) => {
     if (kind === "file" && /\.(exe|scr|bat|cmd|msi|vbs|ps1|jar|apk|dll|hta)(\?|$)/i.test(new URL(u).pathname)) issues.push("Исполняемый файл — модератор проверит его вручную в песочнице");
     return reply(200, { ok: !issues.some(i => /Сокращённая/.test(i)), kind, status: res.status, host, size: len, final: u, issues }, origin);
   }
+  if (a === "google" && method === "POST") return await googleAccount(parse(event)||{},origin,ipOf(event,hd));
   if (a === "ulogin" && method === "POST") { const now = Date.now(), ip = ipOf(event, hd), lim = await limit("L:" + ip, now, 2000, 30); if (lim.err) return reply(429, { error: lim.err }, origin);
     await q(`DECLARE $ip AS Utf8; DECLARE $ts AS Uint64; DECLARE $c AS Uint64; UPSERT INTO rl (ip, ts, cnt) VALUES ($ip, $ts, $c);`, { $ip: u8("L:" + ip), $ts: u64(now), $c: u64(lim.cnt + 1) });
     const code = crypto.randomBytes(12).toString("hex"), poll = crypto.randomBytes(24).toString("base64url");
@@ -965,17 +1385,25 @@ exports.handler = async (event, ctx) => {
     return reply(200, { st: "ok", token: await newSession(uid) }, origin) }
   if (a === "profile" && method === "GET") { const n = clean(qs.nick, 30).toLowerCase(); if (n.length < 2) return reply(400, { error: "bad" }, origin);
     const u = (await q(`SELECT uid, nick, ts FROM users;`)).find(x => String(x.nick || "").toLowerCase() === n && !/^Автор-/.test(x.nick)); if (!u) return reply(404, { error: "Автор не найден" }, origin);
-    const p = await profOf(u.uid) || profClean({}), pub = { nick: u.nick, since: num(u.ts), av: p.av, bg: p.bg, about: p.about, hob: p.hob, genres: p.genres, role: ROLE[p.role] || "", link: p.link, c: {} };
+    const p = await profOf(u.uid) || profClean({}), pub = { nick: u.nick, since: num(u.ts), av: p.av, avatar: validAvatarJPEG(p.avatar) ? p.avatar : "", bg: p.bg, about: p.about, hob: p.hob, genres: p.genres, role: ROLE[p.role] || "", link: p.link, c: {} };
     if (p.show.age) pub.age = p.age; if (p.show.city) pub.city = p.city; ["phone", "email", "tg", "vk", "other"].forEach(k => { if (p.show[k] && p.c[k]) pub.c[k] = p.c[k] });
     const own = await q(`DECLARE $u AS Utf8; SELECT pid, title FROM own WHERE uid=$u;`, { $u: u8(u.uid) }); pub.projects = own.filter(o => o.pid).map(o => ({ pid: o.pid, title: String(o.title || "").replace(/^Новый проект: /, "") }));
     return reply(200, pub, origin) }
   if (a === "u" && method === "POST") { const b = parse(event) || {}, op = String(b.op || ""), u = await userOf(b.token);
     if (!u) return reply(401, { error: "Войдите заново", need: "login" }, origin);
+    if(op==="creators")return await studioAPI(b,u,false,origin);
     if (op === "me") { const tm = await teamOfUser(u), adm = !!(tm && tm.role === "admin") || await isAdminChat(u.chat); return reply(200, { user: { nick: u.nick, since: num(u.ts), named: !/^Автор-/.test(u.nick) }, admin: adm, team: tm ? { name: tm.name, role: tm.role, title: ROLES[tm.role].t, perms: ROLES[tm.role].p } : null, projects: await myProjects(u.uid, adm) }, origin) }
     if (op === "nick") { const n = clean(b.nick, 30).replace(/^@/, ""), tm = await teamOfUser(u); if (tm ? (n.length < 2 || BAD.test(n) || LINK.test(n) || /^Автор-/i.test(n)) : nickBad(n)) return reply(400, { error: "Ник от 2 до 30 знаков, без ссылок и служебных слов" }, origin);
       if (!(await nickFree(n, u.uid))) return reply(400, { error: "Такой ник уже занят" }, origin);
       await q(`DECLARE $u AS Utf8; DECLARE $n AS Utf8; UPDATE users SET nick=$n WHERE uid=$u;`, { $u: u8(u.uid), $n: u8(n) }); return reply(200, { ok: true, nick: n }, origin) }
-    if (op === "prof") { if (b.set) { const p = profClean(b.set); await q(`DECLARE $u AS Utf8; DECLARE $j AS Utf8; UPSERT INTO uprof (uid, j) VALUES ($u, $j);`, { $u: u8(u.uid), $j: u8(JSON.stringify(p)) }); return reply(200, { ok: true, prof: p }, origin) }
+    if (op === "prof") { if (b.set) { const p = profClean(b.set);
+      if (b.set.avatar && !p.avatar) return reply(400, { error: "Не удалось сохранить аватар. Выберите другое изображение." }, origin);
+      // Older clients have no avatar field. Only a deliberate empty string removes a picture.
+      if (b.set.avatar == null) {
+        const prev = await profOf(u.uid);
+        if (prev && validAvatarJPEG(prev.avatar)) p.avatar = prev.avatar;
+      }
+      await q(`DECLARE $u AS Utf8; DECLARE $j AS Utf8; UPSERT INTO uprof (uid, j) VALUES ($u, $j);`, { $u: u8(u.uid), $j: u8(JSON.stringify(p)) }); return reply(200, { ok: true, prof: p }, origin) }
       return reply(200, { prof: await profOf(u.uid) || profClean({}) }, origin) }
     if (op === "ways") { const ks = await authsOf(u.uid); return reply(200, { tg: !!u.chat, email: ks.filter(k => k.startsWith("e:")).map(mask), phone: ks.filter(k => k.startsWith("p:")).map(mask), keys: ks.filter(k => !k.startsWith("t:")).map(k => ({ id: Hs("k|" + k).slice(0, 16), t: k[0], m: mask(k) })) }, origin) }
     if (op === "whoami") return reply(200, { nick: u.nick, named: !/^Автор-/.test(u.nick) }, origin);
@@ -1019,7 +1447,7 @@ exports.handler = async (event, ctx) => {
     if (op === "gdel") { const gid = String(b.gid || ""); if (!/^[a-z0-9]{6,20}$/.test(gid)) return reply(400, { error: "bad" }, origin);
       await q(`DECLARE $u AS Utf8; DECLARE $g AS Utf8; DELETE FROM mgames WHERE uid=$u AND gid=$g;`, { $u: u8(u.uid), $g: u8(gid) }); return reply(200, { ok: true }, origin) }
     if (op === "out") { await q(`DECLARE $h AS Utf8; DELETE FROM usess WHERE h=$h;`, { $h: u8(Hs("s|" + b.token)) }); return reply(200, { ok: true }, origin) }
-    if (op === "delete") { const ss = await q(`DECLARE $u AS Utf8; SELECT h FROM usess WHERE uid=$u;`, { $u: u8(u.uid) });
+    if (op === "delete") { try{await studioForget(u.uid)}catch(e){if(e.authorStatus)return reply(e.authorStatus,{error:e.message},origin);throw e} const ss = await q(`DECLARE $u AS Utf8; SELECT h FROM usess WHERE uid=$u;`, { $u: u8(u.uid) });
       for (const x of ss) await q(`DECLARE $h AS Utf8; DELETE FROM usess WHERE h=$h;`, { $h: u8(x.h) });
       for (const k of await authsOf(u.uid)) await q(`DECLARE $k AS Utf8; DELETE FROM uauth WHERE k=$k;`, { $k: u8(k) });
       await q(`DECLARE $u AS Utf8; DELETE FROM mgames WHERE uid=$u; DELETE FROM uprof WHERE uid=$u; DELETE FROM users WHERE uid=$u;`, { $u: u8(u.uid) }); return reply(200, { ok: true }, origin) }
@@ -1100,22 +1528,33 @@ exports.handler = async (event, ctx) => {
     if (!passOk(b.pass, ipOf(event, hd))) return reply(401, NEED, origin);
     if (b.hp) return reply(200, { ok: true }, origin);
     const acc = kind === "publish" ? await userOf(b.token) : null;
-    if (kind === "publish" && !acc) return reply(403, { error: "Публиковать могут только зарегистрированные авторы — войдите на сайт через Telegram.", need: "login" }, origin);
+    if (kind === "publish" && !acc) return reply(403, { error: "Публиковать могут только зарегистрированные авторы — войдите в личный кабинет.", need: "login" }, origin);
     if (acc && /^Автор-/.test(acc.nick)) return reply(403, { error: "Сначала выберите ник в кабинете.", need: "nick" }, origin);
     const subj = clean(b.subj, 120), text = clean(b.text, 3000) + (acc ? "\nАккаунт автора: " + acc.nick : ""), contact = clean(b.contact, 200) || (acc ? "Telegram через бота (аккаунт " + acc.nick + ")" : "");
     if (text.length < 5) return reply(400, { error: "Напишите чуть подробнее." }, origin);
     const now = Date.now(), ip = ipOf(event, hd), lim = await limit("q:" + ip, now, 20000, 10); if (lim.err) return reply(429, { error: lim.err }, origin);
     const id = now.toString(36) + crypto.randomBytes(3).toString("hex");
+    let application,workId,reviewReady=false;
+    if(acc){
+     try{application=await studioRead();workId=studioSubmission(b,id,acc,application.s,now)}
+     catch(e){if(e.authorStatus)return reply(e.authorStatus,{error:e.message},origin);throw e}
+    }
     await q(`DECLARE $id AS Utf8; DECLARE $k AS Utf8; DECLARE $s AS Utf8; DECLARE $t AS Utf8; DECLARE $c AS Utf8; DECLARE $st AS Utf8; DECLARE $e AS Utf8; DECLARE $ts AS Uint64; DECLARE $ip AS Utf8; DECLARE $n AS Uint64;
       UPSERT INTO inbox (id, kind, subj, text, contact, st, who, note, ts) VALUES ($id, $k, $s, $t, $c, $st, $e, $e, $ts); UPSERT INTO rl (ip, ts, cnt) VALUES ($ip, $ts, $n);`,
       { $id: TypedValues.utf8(id), $k: TypedValues.utf8(kind), $s: TypedValues.utf8(subj), $t: TypedValues.utf8(text), $c: TypedValues.utf8(contact), $st: TypedValues.utf8("new"), $e: TypedValues.utf8(""),
         $ts: TypedValues.uint64(now), $ip: TypedValues.utf8("q:" + ip), $n: TypedValues.uint64(lim.cnt + 1) });
     if (acc) await q(`DECLARE $id AS Utf8; DECLARE $u AS Utf8; DECLARE $p AS Utf8; DECLARE $t AS Utf8; DECLARE $ts AS Uint64; UPSERT INTO own (id, uid, pid, title, ts) VALUES ($id, $u, $p, $t, $ts);`,
       { $id: u8(id), $u: u8(acc.uid), $p: u8(""), $t: u8(subj), $ts: u64(now) });
+    if(acc)for(let attempt=0;attempt<2;attempt++){
+      try{
+       if(attempt){application=await studioRead();studioSubmission(b,id,acc,application.s,now)}
+       await studioCommit(application.raw,application.s);reviewReady=true;break
+      }catch(e){if(e.authorStatus!==409)break}
+    }
     const pr = prioOf(kind, subj + " " + text);
     if (pr < 3) await notifyPrio(kind, pr, esc(subj || "без темы") + " — " + esc(text.slice(0, 250)), id); else { await setPrio(id, 3);
     await notify({ publish: "pub", complaint: "rep", idea: "idea", resume: "job" }[kind], "<b>" + esc(KINDS[kind]) + "</b>: " + esc(subj || "без темы") + " — " + esc(kind === "resume" ? "откройте mod.html" : text.slice(0, 200)) + (kind === "publish" ? "\n\n🤖 Автопроверка запущена: демо, вирусы и шпионские программы, поведение страницы. Результат придёт в течение часа — можно уже открыть и опробовать." : ""), id) }
-    return reply(200, { ok: true, id }, origin);
+    return reply(200, { ok: true, id, ...(acc?{workId,reviewReady}:{}) }, origin);
   }
   if (a === "mod" && method === "POST") {
     const b = parse(event) || {}, ip = ipOf(event, hd), me = (b.k ? await modAuth(b.k, ip) : null) || (b.token && !b.k ? await teamOfUser(await userOf(b.token)) : null);
@@ -1131,6 +1570,7 @@ exports.handler = async (event, ctx) => {
     if (op === "logout") { if (me.tok) await q(`DECLARE $h AS Utf8; DELETE FROM msess WHERE h=$h;`, { $h: TypedValues.utf8(Hs("m|" + me.tok)) }); return reply(200, { ok: true }, origin) }
     if (op === "me") return reply(200, { role: me.role, title: R0.t, name: me.name, perms: R0.p, ban: R0.ban, roles: Object.fromEntries(Object.entries(ROLES).filter(([k]) => k !== "admin").map(([k, v]) => [k, v.t])) }, origin);
     const NO = reply(403, { error: "Это не входит в ваш уровень доступа." }, origin);
+    if(op==="creators")return me.role==="admin"?await studioAPI(b,null,true,origin):NO;
     if (op === "newsList") return me.role==="admin"?reply(200,await newsFeed(),origin):NO;
     if (op === "newsPublish") return publishArticle(b,me,origin);
     if (op === "tglink") { if (!TG) return reply(503, { error: "Бот ещё не подключён." }, origin);
@@ -1172,6 +1612,7 @@ exports.handler = async (event, ctx) => {
       await setPrio(id, p); await mlog(who, "сменил приоритет на «" + PRIO[p].replace(/^\S+ /, "") + "»", KINDS[r[0].kind] + ": " + (r[0].subj || id)); return reply(200, { ok: true }, origin) }
     if (op === "reply") { const id = clean(b.id, 120), text = clean(b.text, 1500), st = QST[b.st] ? String(b.st) : "work"; if (text.length < 2) return reply(400, { error: "Напишите ответ." }, origin);
       const r = await q(`DECLARE $id AS Utf8; SELECT kind, subj FROM inbox WHERE id=$id;`, { $id: TypedValues.utf8(id) }); if (!r[0] || !can(KPERM[r[0].kind])) return NO;
+      if(st==="ok"&&r[0].kind==="publish"&&!await studioReviewOK(id))return reply(409,{error:"Сначала подтвердите права в разделе авторов."},origin);
       let by = me.name; if (can("team") && b.as) { const as = clean(b.as, 40), tm = (await q(`SELECT name FROM team;`)).map(x => x.name); if (as === "Дмитрий (админ)" || tm.includes(as)) by = as }
       const now = Date.now();
       if (r[0].kind === "call") { const [, room] = id.split("~"); if (!ROOMS[room]) return reply(400, { error: "Комната не найдена" }, origin);
@@ -1186,7 +1627,7 @@ exports.handler = async (event, ctx) => {
     if (op === "queue") { const kind = String(b.kind || ""); if (!KINDS[kind] || !can(KPERM[kind])) return NO;
       const st = QST[b.st] ? String(b.st) : "";
       const r = await q(`DECLARE $k AS Utf8; SELECT id, subj, text, contact, st, who, note, ts FROM inbox WHERE kind=$k ORDER BY ts DESC LIMIT 100;`, { $k: TypedValues.utf8(kind) });
-      const acc = {}; if (kind === "publish") for (const x of r) { const o = (await q(`DECLARE $id AS Utf8; SELECT o.pid AS pid, u.nick AS nick FROM own AS o LEFT JOIN users AS u ON o.uid = u.uid WHERE o.id=$id;`, { $id: u8(x.id) }))[0]; if (o) acc[x.id] = { nick: o.nick || "(аккаунт удалён)", pid: o.pid || "" } }
+      const acc = {}; if (kind === "publish") for (const x of r) { const o = (await q(`DECLARE $id AS Utf8; SELECT o.pid AS pid, u.nick AS nick FROM own AS o LEFT JOIN users AS u ON o.uid = u.uid WHERE o.id=$id;`, { $id: u8(x.id) }))[0]; if (o) acc[x.id] = { workId:o.pid||studioCode(x.id), nick: o.nick || "(аккаунт удалён)", pid: o.pid || "" } }
       return reply(200, { items: r.filter(x => !st || x.st === st).map(x => ({ acc: acc[x.id] || null, id: x.id, subj: x.subj, text: x.text, contact: can("contacts") ? x.contact : (x.contact ? "скрыто — видит только админ" : ""), st: x.st, stT: QST[x.st] || x.st, who: x.who, note: x.note, ts: num(x.ts) })) }, origin) }
     if (op === "orders") { if (me.role !== "admin") return NO; // последние заказы и чьи они — чтобы вручную привязать покупку к аккаунту
       const r = await q(`SELECT id, prod, st, ts FROM orders ORDER BY ts DESC LIMIT 30;`), out = [];
@@ -1223,6 +1664,18 @@ exports.handler = async (event, ctx) => {
       const k = String(b.key || "").trim(); if (!/^[0-9a-f]{64}$/.test(k)) return reply(400, { error: "Ключ VirusTotal — 64 символа (цифры и буквы a–f)." }, origin);
       try { const r = await fetch("https://www.virustotal.com/api/v3/urls/" + Buffer.from("https://example.com/").toString("base64url"), { headers: { "x-apikey": k }, signal: AbortSignal.timeout(8000) }); if (r.status === 401 || r.status === 403) return reply(400, { error: "VirusTotal не принял ключ." }, origin) } catch (_) {}
       await cfgSet("vt_enc", smtpEnc(k)); await mlog(who, "обновил ключ VirusTotal", ""); return reply(200, { ok: true }, origin) }
+    if (op === "googleClient") {
+      if (me.role !== "admin") return NO;
+      const prev=await cfgGet("google_client_id")||"";
+      if(b.get)return reply(200,{clientId:prev,enabled:GOOGLE_WEB_ID.test(prev)},origin);
+      const id=typeof b.clientId==="string"?b.clientId.trim():null;
+      if(id===null || (id && !GOOGLE_WEB_ID.test(id)))return reply(400,{error:"Укажите публичный Google Client ID веб-приложения."},origin);
+      if(prev && prev!==id && (await q('SELECT k FROM uauth WHERE k LIKE "g:%"u LIMIT 1;')).length)
+        return reply(409,{error:"Сначала перенесите привязанные аккаунты, иначе пользователи потеряют доступ."},origin);
+      await cfgSet("google_client_id",id);
+      await mlog(who,id?"настроил вход через Google":"отключил вход через Google","");
+      return reply(200,{ok:true,clientId:id,enabled:!!id},origin);
+    }
     if (op === "smtp") { if (me.role !== "admin") return NO;
       if (b.get) return reply(200, { on: !!(await smtpPass()), src: SMTP_PASS ? "github" : "panel", user: SMTP_USER }, origin);
       const pw = String(b.pass || "").replace(/\s+/g, ""); if (!/^[A-Za-z0-9]{8,64}$/.test(pw)) return reply(400, { error: "Вставьте пароль приложения Яндекса: 16 латинских букв без пробелов." }, origin);
@@ -1230,13 +1683,15 @@ exports.handler = async (event, ctx) => {
       await cfgSet("smtp_enc", smtpEnc(pw)); smtpCache = null; await mlog(who, "обновил пароль почты для писем", ""); return reply(200, { ok: true }, origin) }
     if (op === "setpid") { const id = clean(b.id, 120), pid = String(b.pid || "").trim(); if (!can("q:publish")) return NO;
       if (!/^[a-z0-9:_-]{1,40}$/i.test(pid)) return reply(400, { error: "ID карточки: латиница, цифры, - и _" }, origin);
-      const o = (await q(`DECLARE $id AS Utf8; SELECT uid FROM own WHERE id=$id;`, { $id: u8(id) }))[0]; if (!o) return reply(404, { error: "У заявки нет аккаунта автора" }, origin);
+      const o = (await q(`DECLARE $id AS Utf8; SELECT uid,pid FROM own WHERE id=$id;`, { $id: u8(id) }))[0]; if (!o) return reply(404, { error: "У заявки нет аккаунта автора" }, origin);
+      try{await studioAttach(id,o,pid)}catch(e){if(e.authorStatus)return reply(e.authorStatus,{error:e.message},origin);throw e}
       await q(`DECLARE $id AS Utf8; DECLARE $p AS Utf8; UPDATE own SET pid=$p WHERE id=$id;`, { $id: u8(id), $p: u8(pid) });
       await tellAuthor(id, "Проект привязан к карточке каталога — статистика игроков теперь копится в кабинете и в боте (/my).");
       await mlog(who, "привязал заявку к карточке", id + " → " + pid); return reply(200, { ok: true }, origin) }
     if (op === "qset") { const id = clean(b.id, 120), st = String(b.st || ""), note = clean(b.note, 500); if (!QST[st]) return reply(400, { error: "Неверный статус" }, origin);
       const r = await q(`DECLARE $id AS Utf8; SELECT kind, subj FROM inbox WHERE id=$id;`, { $id: TypedValues.utf8(id) }); if (!r[0]) return reply(404, { error: "Заявка не найдена" }, origin);
       if (!can(KPERM[r[0].kind])) return NO;
+      if(st==="ok"&&r[0].kind==="publish"&&!await studioReviewOK(id))return reply(409,{error:"Сначала подтвердите права в разделе авторов."},origin);
       await q(`DECLARE $id AS Utf8; DECLARE $st AS Utf8; DECLARE $w AS Utf8; DECLARE $n AS Utf8; UPDATE inbox SET st=$st, who=$w, note=$n WHERE id=$id;`, { $id: TypedValues.utf8(id), $st: TypedValues.utf8(st), $w: TypedValues.utf8(me.name), $n: TypedValues.utf8(note) });
       if (r[0].kind === "publish") await tellAuthor(id, "Статус заявки: <b>" + esc(QST[st]) + "</b>" + (note ? "\n" + esc(note) : ""));
       await mlog(who, "заявка «" + QST[st] + "»", KINDS[r[0].kind] + ": " + (r[0].subj || id) + (note ? " — " + note : "")); return reply(200, { ok: true }, origin) }

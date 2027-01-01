@@ -66,6 +66,9 @@ canvas{display:block;width:100%;height:auto;cursor:pointer}
 .stage:has(>.ov:not([hidden])){min-height:min(860px,calc(100dvh - 150px))}
 body.inmenu .hud,body.inmenu .task{display:none}#hRank{display:none}
 .say{font-size:.88rem!important;padding:6px 10px!important}
+.dsa-support{display:flex;align-items:center;justify-content:center;gap:8px;order:7;width:fit-content;max-width:100%;margin:8px auto;min-height:44px;padding:8px 16px;border:1px solid #aa8740;border-radius:14px;background:#282116;color:#ffe194;font:700 15px/1.35 var(--f-b,sans-serif);text-decoration:none;text-align:center}
+.dsa-support:is(:hover,:focus-visible){background:#40341e;text-decoration:underline;text-underline-offset:3px}
+.dsa-support:focus-visible{outline:3px solid #ffdc7f;outline-offset:3px}
 </style></head><body>
 <div class="w">
   <h1>Жезл: <b>смена инспектора</b></h1>
@@ -79,6 +82,7 @@ body.inmenu .hud,body.inmenu .task{display:none}#hRank{display:none}
   </div>
   <div class="modal" id="modal" hidden><div class="sheet" id="insp" role="dialog" aria-label="Проверка водителя"></div></div>
   <div class="pad" id="pad"><button id="pL" aria-label="Влево">◀</button><button id="pR" aria-label="Вправо">▶</button></div>
+  <a class="dsa-support" href="../?project=p20&amp;support=1#catalog" target="_blank" rel="noopener noreferrer" title="Откроется в новой вкладке"><span aria-hidden="true">♡</span>Поддержать автора<span aria-hidden="true">↗</span></a>
 </div>
 <script>
 (function(){

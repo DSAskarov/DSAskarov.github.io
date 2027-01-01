@@ -127,14 +127,17 @@ textarea{min-height:90px;resize:vertical}
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 [hidden]{display:none!important}
 </style><style>main{max-width:460px}</style><main>
+<script src="./help-project.js"></script>
 <div id="game"></div>
+<div id="dsaHelpHost"></div>
 <div class="row" style="justify-content:center"><a class="btn gold" id="remix" href="masterskaya.html">🛠 Сделать свою версию</a><a class="btn ghost" href="masterskaya.html">Создать свою игру</a></div>
 <p class="muted" style="text-align:center">Игра собрана пользователем в Мастерской «ИИгры онлайн». Если в ней что-то неприемлемое — <a href="./#claims">пожалуйтесь</a>.</p>
 </main><script>
 (function(){const m=/^#g=([\w-]{10,20000})$/.exec(location.hash),box=document.getElementById("game");
  if(!m){box.textContent="Ссылка на игру повреждена или неполная.";return}
  try{const s=m[1].replace(/-/g,"+").replace(/_/g,"/"),b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);
-  const c=IIGRY_ENGINE.clean(JSON.parse(new TextDecoder().decode(u)));document.title=c.title+" — ИИгры онлайн";IIGRY_ENGINE.run(c,box,{globalKeys:true,menuHook:true});document.getElementById("remix").href="masterskaya.html"+location.hash}
+  const c=IIGRY_ENGINE.clean(JSON.parse(new TextDecoder().decode(u)));document.title=c.title+" — ИИгры онлайн";IIGRY_ENGINE.run(c,box,{globalKeys:true,menuHook:true});document.getElementById("remix").href="masterskaya.html"+location.hash;
+  window.DSAHelp?.(document.getElementById("dsaHelpHost"),{title:c.title,url:location.href})}
  catch(_){box.textContent="Не получилось открыть игру: ссылка повреждена."}})();
 </script><script>/* Панель навигации «ИИгр»: назад, главная, игры, мастерская, кабинет; в играх — возврат в меню игры. На телефоне — крупные значки с подписями, как в приложениях */
 (function(){if(document.getElementById("iigry-nav")||(/IIgryApp/.test(navigator.userAgent)&&/\/games\//.test(location.pathname)))return;const P=location.pathname,inG=/\/games\//.test(P),base=inG?"../":"./",here=P.replace(/^.*\//,"")||"index.html",APP=/IIgryApp/.test(navigator.userAgent)&&inG;

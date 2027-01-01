@@ -21,6 +21,9 @@ canvas{display:block;width:100%;height:auto;cursor:pointer}
 .log{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px 12px;max-height:150px;overflow:auto;font-size:.86rem;display:grid;gap:3px}.log p{margin:0}
 .ov{position:absolute;inset:0;display:grid;place-items:center;background:rgba(5,6,12,.72);text-align:center;padding:16px}.ov[hidden]{display:none}.ov .in{display:grid;gap:10px;justify-items:center;max-width:460px}.ov b.t{font:900 1.7rem var(--f-d);color:var(--gold)}
 .leg{display:flex;gap:10px;flex-wrap:wrap;font-size:.85rem}.leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.dsa-support{display:flex;align-items:center;justify-content:center;gap:8px;order:7;width:fit-content;max-width:100%;margin:8px auto;min-height:44px;padding:8px 16px;border:1px solid #aa8740;border-radius:14px;background:#282116;color:#ffe194;font:700 15px/1.35 var(--f-b,sans-serif);text-decoration:none;text-align:center}
+.dsa-support:is(:hover,:focus-visible){background:#40341e;text-decoration:underline;text-underline-offset:3px}
+.dsa-support:focus-visible{outline:3px solid #ffdc7f;outline-offset:3px}
 </style></head><body>
 <div class="w">
   <h1>Конти<b>ненты</b></h1>
@@ -34,6 +37,7 @@ canvas{display:block;width:100%;height:auto;cursor:pointer}
   <div class="info" id="info">Выберите свою землю.</div>
   <div class="row"><button class="btn" id="rec" type="button" disabled>➕ Армия (3 💰)</button><button class="btn" id="rec5" type="button" disabled>➕5 армий (15 💰)</button><button class="btn go" id="end" type="button">⏭ Конец хода</button><button class="btn" id="newg" type="button">↻ Новая игра</button></div>
   <div class="log" id="log"></div>
+  <a class="dsa-support" href="../?project=p21&amp;support=1#catalog" target="_blank" rel="noopener noreferrer" title="Откроется в новой вкладке"><span aria-hidden="true">♡</span>Поддержать автора<span aria-hidden="true">↗</span></a>
 </div>
 <script>
 (function(){

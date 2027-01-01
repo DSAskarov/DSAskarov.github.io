@@ -87,6 +87,9 @@ h2.fold .dot{width:10px;height:10px;border-radius:50%;background:#E7BD52;box-sha
 <div class="tools"><button id="publishNews" disabled>Опубликовать изменения</button><a id="viewPost" target="_blank" rel="noopener" hidden>Открыть новость ↗</a></div>
 <p id="editStatus" role="status"></p></div></section>
 
+<details class="card" id="dsaCreatorPanel" hidden style="margin:12px 0;overflow-wrap:anywhere">
+<summary style="cursor:pointer;font-weight:700">Авторы, льготы и вход через Google</summary>
+<div id="dsaCreatorBody"></div></details>
 <section class="card" id="secAll" hidden><h2>Входящие — нужен ответ</h2><div class="row"><button id="rall">Обновить</button><span class="muted" id="allSum"></span></div>
 <p class="muted">Здесь всё, что ждёт команду: срочное (жалобы и вызовы в чате) — сверху в красной рамке. Ответ на вызов в чате появится прямо в чате от имени команды; ответ на заявку увидит автор по номеру обращения.</p><div class="list" id="all" style="max-height:none"></div></section>
 <section class="card" id="secT" hidden><h2>Посещаемость</h2><div class="row"><button id="tU" class="main">Уникальные</button><button id="tV">Все просмотры</button><select id="tP" aria-label="Период"><option value="7">7 дней</option><option value="14" selected>14 дней</option><option value="30">30 дней</option></select></div>
@@ -132,7 +135,25 @@ async function login(k,viaAcc){K=k;try{if(!/^ms\./.test(K)){const t=await call({
     const ks=Object.keys(KIND).filter(k=>can("q:"+k));$("secQ").hidden=!ks.length;$("qkind").innerHTML="";ks.forEach(k=>{const o=el("option",KIND[k]);o.value=k;$("qkind").append(o)});if(ks.length)loadQ();
     $("mrole").innerHTML="";$("roleHelp").innerHTML="";Object.entries(j.roles||{}).forEach(([k,t])=>{const o=el("option",t);o.value=k;$("mrole").append(o);const li=el("li");li.append(el("b",t)," — "+(RHELP[k]||""));$("roleHelp").append(li)});{const li=el("li");li.append(el("b","Админ")," — "+RHELP.admin);$("roleHelp").append(li)}
     $("secAll").hidden=!["del","q:publish","q:complaint","q:idea","q:resume"].some(can);if(!$("secAll").hidden)loadAll();
-    $("secT").hidden=!can("mods");$("admStat").hidden=!can("team");$("smtpBox").hidden=j.role!=="admin";$("ordBox").hidden=j.role!=="admin";$("vtBox").hidden=j.role!=="admin";$("signBox").hidden=j.role!=="admin";$("ydBox").hidden=j.role!=="admin";$("rtBox").hidden=j.role!=="admin";if(j.role==="admin")rtLoad();if(j.role==="admin")ydLoad();if(j.role==="admin")signLoad();if(j.role==="admin")vtLoad();if(j.role==="admin")smtpLoad();if(can("mods"))loadT();
+    $("secT").hidden=!can("mods");$("admStat").hidden=!can("team");$("smtpBox").hidden=j.role!=="admin";
+    {const panel=$("dsaCreatorPanel"),target=$("dsaCreatorBody");
+      panel.hidden=j.role!=="admin";
+      if(panel.hidden){panel.open=false;panel.ontoggle=null;target.replaceChildren()}
+      else panel.ontoggle=()=>{
+        if(!panel.open||panel.hidden||ROLE!=="admin")return;
+        if(window.DSAAdmin){window.DSAAdmin(target,call);return}
+        if(panel.dataset.loading)return;
+        panel.dataset.loading="1";target.textContent="Загружаем настройки…";
+        const s=document.createElement("script");s.src="./studio-admin.js";
+        s.onload=s.onerror=()=>{
+          delete panel.dataset.loading;
+          if(!panel.open||panel.hidden||ROLE!=="admin")return;
+          if(window.DSAAdmin)window.DSAAdmin(target,call);
+          else target.textContent="Не удалось загрузить настройки. Закройте и снова раскройте раздел."
+        };document.head.append(s)
+      };
+    }
+    $("ordBox").hidden=j.role!=="admin";$("vtBox").hidden=j.role!=="admin";$("signBox").hidden=j.role!=="admin";$("ydBox").hidden=j.role!=="admin";$("rtBox").hidden=j.role!=="admin";if(j.role==="admin")rtLoad();if(j.role==="admin")ydLoad();if(j.role==="admin")signLoad();if(j.role==="admin")vtLoad();if(j.role==="admin")smtpLoad();if(can("mods"))loadT();
     st.set(K);$("bindAcc").hidden=!!viaAcc||!ACC();if(can("del"))loadMsgs();if(can("score"))loadScores();loadLog();if(can("mods"))loadMods()}
   catch(e){st.set("");if(!viaAcc&&/^ms\./.test(k)&&ACC()&&await accLogin())return;$("lmsg").textContent=/^ms\./.test(k)?"Пропуск истёк — войдите снова.":e.message}}
 async function loadMsgs(){const box=$("msgs");box.textContent="Загрузка…";const r=await fetch(API+"?a=list&room="+$("room").value).then(r=>r.json()).catch(()=>({items:[]}));box.innerHTML="";
@@ -145,11 +166,11 @@ async function loadScores(){const box=$("scores");box.textContent="Загруз�
 async function loadQ(){const box=$("queue");box.textContent="Загрузка…";let j;try{j=await call({op:"queue",kind:$("qkind").value,st:$("qst").value})}catch(e){box.textContent=e.message;return}box.innerHTML="";
   (j.items||[]).forEach(x=>{const it=el("div",null,"it"),tx=el("div",null,"tx");tx.append(el("b",(x.subj||"Без темы")+" "),el("small",T(x.ts)+" · "+x.stT+(x.who?" · "+x.who:"")),el("div",x.text));
     if(x.contact)tx.append(el("small","Контакт: "+x.contact));if(x.note)tx.append(el("div","Комментарий: "+x.note,"muted"));
-    if(x.acc){tx.append(el("div","👤 Аккаунт автора: "+x.acc.nick+" — ответы и смена статуса придут ему в Telegram сами.","muted"));const pr=el("div",null,"row"),pi=el("input");pi.placeholder="ID карточки в каталоге (для статистики автора)";pi.maxLength=40;pi.value=x.acc.pid||"";
-      pr.append(pi,btn(x.acc.pid?"Перепривязать":"Привязать к карточке","",async()=>{try{await call({op:"setpid",id:x.id,pid:pi.value.trim()});loadQ();loadLog()}catch(e){alert(e.message)}}));pr.style.marginTop="6px";tx.append(pr)}
+    if(x.acc){if(x.acc.workId)tx.append(el("div","Код работы — "+x.acc.workId+" · перед публикацией подтвердите права в разделе авторов."));tx.append(el("div","👤 Аккаунт автора: "+x.acc.nick+" — ответы и смена статуса придут ему в Telegram сами.","muted"));const pr=el("div",null,"row"),pi=el("input");pi.placeholder="ID карточки в каталоге (для статистики автора)";pi.maxLength=40;pi.value=x.acc.pid||"";
+      pr.append(pi,btn(x.acc.pid?"Проверить привязку":"Привязать к карточке","",async()=>{try{await call({op:"setpid",id:x.id,pid:pi.value.trim()});loadQ();loadLog()}catch(e){alert(e.message)}}));pr.style.marginTop="6px";tx.append(pr)}
     else if($("qkind").value==="publish")tx.append(el("div","Заявка без аккаунта (отправлена до регистрации авторов) — свяжитесь по контакту.","muted"));
     const note=el("input");note.placeholder="Комментарий к решению";note.maxLength=500;note.style.width="100%";note.style.marginTop="6px";tx.append(note);
-    const row=el("div",null,"row");row.style.marginTop="6px";[["work","В работу",""],["ok","Принять","main"],["no","Отклонить","red"]].forEach(([st,t,c])=>row.append(btn(t,c,async()=>{await call({op:"qset",id:x.id,st,note:note.value.trim()});loadQ();loadLog()})));tx.append(row);
+    const row=el("div",null,"row");row.style.marginTop="6px";[["work","В работу",""],["ok","Принять","main"],["no","Отклонить","red"]].forEach(([st,t,c])=>row.append(btn(t,c,async()=>{try{await call({op:"qset",id:x.id,st,note:note.value.trim()});loadQ();loadLog()}catch(e){alert(e.message)}})));tx.append(row);
     it.append(tx);box.append(it)});if(!box.children.length)box.textContent="Заявок нет."}
 $("rq").onclick=loadQ;$("qkind").onchange=loadQ;$("qst").onchange=loadQ;
 let AS=[];

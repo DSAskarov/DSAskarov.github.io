@@ -1,8 +1,9 @@
 <!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://smartcaptcha.cloud.yandex.ru https://smartcaptcha.yandexcloud.net https://mc.yandex.ru https://mc.yandex.com https://yastatic.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://smartcaptcha.cloud.yandex.ru https://smartcaptcha.yandexcloud.net; font-src https://fonts.gstatic.com; img-src 'self' data: https://smartcaptcha.cloud.yandex.ru https://smartcaptcha.yandexcloud.net https://mc.yandex.ru https://mc.yandex.com; connect-src https://functions.yandexcloud.net https://smartcaptcha.cloud.yandex.ru https://smartcaptcha.yandexcloud.net https://mc.yandex.ru https://mc.yandex.com; frame-src https://smartcaptcha.cloud.yandex.ru https://smartcaptcha.yandexcloud.net https://mc.yandex.ru https://mc.yandex.com; object-src 'none'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="strict-origin-when-cross-origin">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src https://accounts.google.com/gsi/client 'self' 'unsafe-inline' https://smartcaptcha.cloud.yandex.ru https://smartcaptcha.yandexcloud.net https://mc.yandex.ru https://mc.yandex.com https://yastatic.net; style-src https://accounts.google.com/gsi/style 'self' 'unsafe-inline' https://fonts.googleapis.com https://smartcaptcha.cloud.yandex.ru https://smartcaptcha.yandexcloud.net; font-src https://fonts.gstatic.com; img-src 'self' data: https://smartcaptcha.cloud.yandex.ru https://smartcaptcha.yandexcloud.net https://mc.yandex.ru https://mc.yandex.com; connect-src https://accounts.google.com/gsi/ https://functions.yandexcloud.net https://smartcaptcha.cloud.yandex.ru https://smartcaptcha.yandexcloud.net https://mc.yandex.ru https://mc.yandex.com; frame-src https://accounts.google.com/gsi/ https://smartcaptcha.cloud.yandex.ru https://smartcaptcha.yandexcloud.net https://mc.yandex.ru https://mc.yandex.com; object-src 'none'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="description" content="Кабинет автора «ИИгры онлайн»: проекты, статусы и статистика игроков."><meta property="og:title" content="Личный кабинет — ИИгры онлайн"><meta property="og:description" content="Кабинет автора «ИИгры онлайн»: проекты, статусы и статистика игроков."><meta name="theme-color" content="#0B0A0E">
 <link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="icon" type="image/png" sizes="120x120" href="/favicon-120.png">
 <style>*{box-sizing:border-box}html,body{margin:0}[hidden]{display:none!important}</style><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-192.png"><link rel="canonical" href="https://dsaskarov.github.io/kabinet.html"><meta property="og:url" content="https://dsaskarov.github.io/kabinet.html"><meta property="og:type" content="website"><meta property="og:site_name" content="ИИгры онлайн"><meta property="og:locale" content="ru_RU"><meta name="robots" content="noindex,follow"></head><body>
+<link rel="stylesheet" href="./creators.css"><script src="./author-price.js"></script><script src="./creators.js"></script>
 <script>/* Вход авторов «ИИгр»: Telegram-бот, почта или телефон — без паролей. Ключ входа хранится только в этом браузере и действует 30 дней. */
 window.IIGRY_ACC=(function(){
   const API="https://functions.yandexcloud.net/d4enbk0c6huhltqsm5av",K="iigry-sess";
@@ -78,14 +79,58 @@ window.IIGRY_ACC=(function(){
         if(r.ok&&j.st==="ok"&&/^[A-Za-z0-9_-]{43}$/.test(j.token||"")){set(j.token);st.textContent="✅ Готово!";done&&done()}else st.textContent=j.error||"Проверьте код или запросите новый."
       }catch(_){st.textContent="Нет связи с сервером"}finally{go.disabled=i.readOnly=false}};
     c.onkeydown=e=>{if(e.key==="Enter")go.click()};return box}
+  let googleSDK,googleEnabled;
+  function loadGoogle(){
+    return googleSDK||(googleSDK=new Promise((ok,no)=>{
+      const s=document.createElement("script");s.src="https://accounts.google.com/gsi/client";s.async=true;
+      const timer=setTimeout(()=>{s.remove();no(Error("Google не ответил."))},12000);
+      s.onload=()=>{clearTimeout(timer);ok(window.google.accounts.id)};
+      s.onerror=()=>{clearTimeout(timer);no(Error("Google недоступен. Попробуйте другой способ входа."))};
+      document.head.append(s);
+    }).catch(e=>{googleSDK=null;throw e}))
+  }
+  function googleEntry(mode,done){
+    const link=mode==="link", area=mk("div"), key=tok();
+    area.hidden=true;
+    const start=mk("button",link?"Привязать Google":"Войти через Google","btn ghost"),holder=mk("div"),msg=mk("p","","muted");
+    msg.setAttribute("role","status");start.type="button";area.append(start,holder,msg);
+    (googleEnabled ||= post("google",{step:"config"}).then(({r,j})=>r.ok&&j.enabled===true).catch(()=>false)).then(on=>area.hidden=!on);
+    start.onclick=async()=>{
+      if(link&&!confirm("Привязать выбранный аккаунт Google к текущему профилю для дальнейшего входа?"))return;
+      start.disabled=true;msg.textContent="Подключаем Google…";
+      const fail=e=>{msg.textContent=e.message||"Не удалось войти.";start.hidden=false;start.disabled=false;holder.replaceChildren()};
+      const ctx={mode,...(link?{token:key}:{})};
+      try{
+        const {r,j}=await post("google",{step:"start",...ctx});
+        if(!r.ok||!j.clientId)throw Error(j.error||"Вход через Google недоступен.");
+        const sdk=await loadGoogle();
+        if(!area.isConnected)return;
+        sdk.initialize({client_id:j.clientId,nonce:j.nonce,auto_select:false,ux_mode:"popup",callback:async response=>{
+          if(!area.isConnected||key!==tok())return;
+          try{
+            const res=await post("google",{step:"finish",challenge:j.challenge,credential:response.credential,...ctx});
+            if(!res.r.ok)throw Error(res.j.error||"Повторите вход.");
+            if(!area.isConnected||key!==tok())return;
+            if(!link){if(!/^[A-Za-z0-9_-]{43}$/.test(res.j.token||""))throw Error("Повторите вход.");set(res.j.token)}
+            else if(!res.j.ok)throw Error("Привязка не подтверждена.");
+            done();
+          }catch(e){fail(e)}
+        }});
+        holder.replaceChildren();sdk.renderButton(holder,{type:"standard",theme:"outline",size:"large",locale:"ru",text:"continue_with"});
+        start.hidden=true;
+        msg.textContent=link?"Подтвердите аккаунт Google. Это даст доступ к текущему профилю.":"Если у вас уже есть профиль, войдите привычным способом и привяжите Google. Иначе может создаться отдельный профиль.";
+      }catch(e){fail(e)}
+    };
+    return area
+  }
   function login(done){const box=mk("div",null,"acc-login");box.style.cssText="display:grid;gap:10px";
     const tabs=mk("div");tabs.setAttribute("role","tablist");tabs.style.cssText="display:flex;gap:6px;flex-wrap:wrap";const pane=mk("div");
     const T=[["Gmail",()=>codeFlow("e",done,"gmail.com")],["Яндекс Почта",()=>codeFlow("e",done,"yandex.ru")],["Другая почта",()=>codeFlow("e",done)],["Telegram",()=>tgFlow(async()=>(await post("ulogin",{})).j,done,"Без пароля: бот @iigry_bot спросит «Это вы?», вы нажмёте «Да» — и сайт сам вас впустит.")],["Телефон",()=>codeFlow("p",done)]];
     const show=n=>{[...tabs.children].forEach((x,k)=>{x.setAttribute("aria-selected",k===n);x.className="btn"+(k===n?"":" ghost")});pane.innerHTML="";pane.append(T[n][1]())};
     T.forEach((t,n)=>{const b=mk("button",t[0]);b.type="button";b.setAttribute("role","tab");b.onclick=()=>show(n);tabs.append(b)});
-    box.append(tabs,pane);show(0);return box}
+    box.append(googleEntry("login",done),tabs,pane);show(0);return box}
   const linkTg=done=>tgFlow(()=>call("linktg"),done,"Бот спросит «Это вы?» — нажмите «Да», и Telegram привяжется к этому аккаунту.");
-  return{tok,call,login,linkTg,human,out:async()=>{await call("out");set("")},drop:()=>set("")}})();
+  return{tok,call,login,linkTg,googleEntry,human,out:async()=>{await call("out");set("")},drop:()=>set("")}})();
 </script><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@700;800;900&family=Golos+Text:wght@400;600&display=swap">
 <style>
 :root{--bg:#0B0A0E;--panel:#16141B;--fg:#F4F4F6;--muted:#B9B6C2;--red:#E8333F;--gold:#E7BD52;--green:#4ADE95;--line:rgba(255,255,255,.12);color-scheme:dark}
@@ -144,9 +189,49 @@ const ROLE={"":"не указано",player:"Игрок",author:"Автор",bot
 function lab(t,c){const l=el("label",null,"f");l.append(t,c);return l}
 function inp(v,max,ph,type){const i=el("input");i.value=v==null?"":v;i.maxLength=max;if(ph)i.placeholder=ph;if(type)i.type=type;return i}
 function cb(v,t){const l=el("label",null,"ck"),c=el("input");c.type="checkbox";c.checked=!!v;l.append(c,el("span",t));l.c=c;return l}
-function preview(nick,P){const c=el("div",null,"card");c.style.background=BG[P.bg]||BG[0];const a=el("div",P.av,"av");a.setAttribute("aria-hidden","true");const t=el("div");t.append(el("b",nick),el("p",P.about||"Пока ничего о себе не рассказал(а)"));c.append(a,t);return c}
+function showAvatar(node,src){
+  if(typeof src!=="string"||src.length>65559||!src.startsWith("data:image/jpeg;base64,"))return;
+  const image=el("img");image.width=image.height=64;image.alt="";
+  image.style.cssText="border-radius:50%;object-fit:cover";
+  image.onload=()=>node.replaceChildren(image);image.src=src
+}
+async function makeAvatar(file){
+  if(!file.size||file.size>5*1024*1024)throw Error("Выберите изображение до 5 МБ.");
+  const b=new Uint8Array(await file.slice(0,12).arrayBuffer());
+  const sig=String.fromCharCode(...b);
+  const jpeg=b[0]===255&&b[1]===216&&b[2]===255;
+  const png=sig.startsWith("\x89PNG\r\n\x1a\n");
+  const webp=sig.startsWith("RIFF")&&sig.slice(8,12)==="WEBP";
+  if(!jpeg&&!png&&!webp)throw Error("Подойдут JPG, PNG или WebP.");
+  const image=await createImageBitmap(new Blob([file],{type:jpeg?"image/jpeg":png?"image/png":"image/webp"}));
+  try{
+    const w=image.width,h=image.height,size=Math.min(w,h);
+    if(!size||w*h>25000000)throw Error("Выберите картинку до 25 мегапикселей.");
+    const canvas=el("canvas");canvas.width=canvas.height=192;
+    const ctx=canvas.getContext("2d",{alpha:false});ctx.fillStyle="#211D25";ctx.fillRect(0,0,192,192);
+    ctx.imageSmoothingQuality="high";
+    ctx.drawImage(image,(w-size)/2,(h-size)/2,size,size,0,0,192,192);
+    for(const quality of [.86,.70,.50]){
+      const url=canvas.toDataURL("image/jpeg",quality);
+      if(url.startsWith("data:image/jpeg;base64,")&&url.length<=65559){
+        // Some browsers insert an ICC profile in canvas JPEGs. Drop optional APP/COM segments.
+        const raw=atob(url.slice(23));
+        let out=raw.slice(0,2),pos=2;
+        while(pos+4<=raw.length&&raw.charCodeAt(pos)===255){
+          const tag=raw.charCodeAt(pos+1);
+          if(tag===218)return "data:image/jpeg;base64,"+btoa(out+raw.slice(pos));
+          const end=pos+2+raw.charCodeAt(pos+2)*256+raw.charCodeAt(pos+3);
+          if((tag<224||tag>239)&&tag!==254)out+=raw.slice(pos,end);
+          pos=end
+        }
+      }
+    }
+    throw Error("Не удалось сжать изображение. Выберите другое.")
+  }finally{image.close()}
+}
+function preview(nick,P){const c=el("div",null,"card");c.style.background=BG[P.bg]||BG[0];const a=el("div",P.av||"🎮","av");showAvatar(a,P.avatar);a.setAttribute("aria-hidden","true");const t=el("div");t.append(el("b",nick),el("p",P.about||"Пока ничего о себе не рассказал(а)"));c.append(a,t);return c}
 function tabify(b){const G=[];let cur=null;[...b.children].forEach(k=>{if(k.tagName==="H2"||!cur){cur={h:k.tagName==="H2"?k.textContent:"Команда",els:[]};G.push(cur)}cur.els.push(k)});if(G.length<2)return;
-  const N={"Профиль":"👤 Профиль","Мои проекты":"🎮 Мои проекты","Способы входа":"🔐 Вход","Выплаты":"💳 Выплаты","Мои покупки":"🛒 Покупки","Команда":"🛡 Админ"},KEY={"Профиль":"profile","Мои проекты":"projects","Способы входа":"login","Выплаты":"pay","Мои покупки":"purchases","Команда":"admin"};
+  const N={"Студия":"🎨 Студия","Профиль":"👤 Профиль","Мои проекты":"🎮 Мои проекты","Способы входа":"🔐 Вход","Выплаты":"💳 Выплаты","Мои покупки":"🛒 Покупки","Команда":"🛡 Админ"},KEY={"Студия":"studio","Профиль":"profile","Мои проекты":"projects","Способы входа":"login","Выплаты":"pay","Мои покупки":"purchases","Команда":"admin"};
   const bar=el("div",null,"ktabs");bar.setAttribute("role","tablist");const pan=G.map(g=>{const d=el("section",null,"kpane");g.els.forEach(e=>d.append(e));return d});
   const pick=n=>{pan.forEach((d,i)=>d.hidden=i!==n);[...bar.children].forEach((x,i)=>x.setAttribute("aria-selected",i===n));try{history.replaceState(null,"","#"+(KEY[G[n].h]||n))}catch(_){}};
   G.forEach((g,i)=>{const t=el("button",N[g.h]||g.h,"ktab");t.type="button";t.setAttribute("role","tab");t.onclick=()=>pick(i);bar.append(t)});
@@ -191,10 +276,32 @@ async function show(){const b=$("box"),run=++generation;
   const nr=el("div",null,"nickrow");nr.append(lab(u.named?"Ник на сайте":"Выберите постоянный ник — без него публиковать нельзя",nick),sv);b.append(nr,nm);
   if(u.named){const o=el("a","Мой открытый профиль →");o.href="avtor.html#"+encodeURIComponent(u.nick);b.append(o)}
   // аватар и фон
-  const pa=el("div",null,"pick");AV.forEach(x=>{const k=el("button",x);k.type="button";k.setAttribute("aria-label","Аватар "+x);k.setAttribute("aria-pressed",P.av===x);k.onclick=()=>{P.av=x;[...pa.children].forEach(y=>y.setAttribute("aria-pressed",y===k));rp()};pa.append(k)});
+  const pa=el("div",null,"pick");AV.forEach(x=>{const k=el("button",x);k.type="button";k.setAttribute("aria-label","Аватар "+x);k.setAttribute("aria-pressed",P.av===x);k.onclick=()=>{P.av=x;setPhoto("");[...pa.children].forEach(y=>y.setAttribute("aria-pressed",y===k));rp()};pa.append(k)});
   const pb=el("div",null,"pick bg");BG.forEach((g,n)=>{const k=el("button");k.type="button";k.style.background=g;k.setAttribute("aria-label","Фон "+(n+1));k.setAttribute("aria-pressed",P.bg===n);k.onclick=()=>{P.bg=n;[...pb.children].forEach(y=>y.setAttribute("aria-pressed",y===k));rp()};pb.append(k)});
   const about=el("textarea");about.maxLength=500;about.value=P.about||"";about.placeholder="Пара слов о себе и своих проектах";about.oninput=()=>{P.about=about.value;rp()};
-  b.append(lab("Аватар",pa),lab("Фон карточки",pb),lab("О себе (до 500 знаков)",about));
+  const picker=el("div"),pickFile=el("input"),removePic=el("button","Убрать картинку","btn ghost sm"),photoMsg=el("p","","muted");
+  picker.style.cssText="display:grid;gap:8px;min-width:0";
+  pickFile.type="file";pickFile.accept="image/jpeg,image/png,image/webp";pickFile.style.cssText="width:100%;min-width:0;max-width:100%";
+  removePic.hidden=!P.avatar;removePic.type="button";removePic.style.justifySelf="start";
+  photoMsg.setAttribute("role","status");photoMsg.style.margin="0";
+  function setPhoto(value){
+    P.avatar=value;removePic.hidden=!value;
+    [...pa.children].forEach((btn,i)=>btn.setAttribute("aria-pressed",!value&&P.av===AV[i]));
+    photoMsg.textContent="Для публикации нажмите «Сохранить профиль».";
+    rp()
+  }
+  if(P.avatar)[...pa.children].forEach(btn=>btn.setAttribute("aria-pressed","false"));
+  removePic.onclick=()=>setPhoto("");
+  pickFile.onchange=async()=>{
+    const file=pickFile.files[0];if(!file)return;
+    pickFile.disabled=removePic.disabled=ps.disabled=true;[...pa.children].forEach(btn=>btn.disabled=true);
+    photoMsg.textContent="Готовим аватар…";
+    try{setPhoto(await makeAvatar(file))}
+    catch(e){photoMsg.textContent=e.name==="Error"?e.message:"Не удалось открыть файл. Выберите другую картинку."}
+    finally{pickFile.value="";pickFile.disabled=removePic.disabled=ps.disabled=false;[...pa.children].forEach(btn=>btn.disabled=false)}
+  };
+  picker.append(lab("Аватар или логотип канала",pickFile),el("small","JPG, PNG или WebP до 5 МБ. Используем квадрат по центру. Картинка будет видна всем.","muted"),removePic,photoMsg);
+  b.append(picker,lab("Или выберите эмодзи",pa),lab("Фон карточки",pb),lab("О себе (до 500 знаков)",about));
   // дополнительно
   const dt=el("details",null,"more"),sm=el("summary","Дополнительно: возраст, город, увлечения, контакты");dt.append(sm);b.append(dt);
   dt.append(el("p","Всё по желанию","sub"));
@@ -207,10 +314,11 @@ async function show(){const b=$("box"),run=++generation;
   const C=[["phone","Телефон","+7 900 123-45-67"],["email","Почта","you@mail.ru"],["tg","Telegram","@username"],["vk","VK","id или короткое имя"],["other","Другая соцсеть","https://…"]],ci={},cs={};
   const g2=el("div",null,"two");C.forEach(([k,t,ph])=>{ci[k]=inp(P.c[k],k==="other"?200:k==="email"?254:70,ph);cs[k]=cb(P.show[k],"Показывать");const d=el("div");d.append(lab(t,ci[k]),cs[k]);g2.append(d)});dt.append(g2);
   const ps=el("button","💾 Сохранить профиль","btn gold psave");ps.type="button";const pm=el("p","","muted");pm.setAttribute("aria-live","polite");
-  ps.onclick=async()=>{ps.disabled=true;const set={av:P.av,bg:P.bg,about:about.value,age:age.value,city:city.value,hob:hob.value,genres:gen.value,role:role.value,link:link.value,c:{},show:{age:ageS.c.checked,city:cityS.c.checked}};
-    C.forEach(([k])=>{set.c[k]=ci[k].value;set.show[k]=cs[k].c.checked});const r=await A.call("prof",{set});ps.disabled=false;
-    if(r.prof){const bad=C.filter(([k])=>ci[k].value.trim()&&!r.prof.c[k]).map(x=>x[1]).concat(link.value.trim()&&!r.prof.link?["Ссылка"]:[]);pm.textContent=bad.length?"Сохранено, но не приняты поля: "+bad.join(", ")+" — проверьте формат.":"✅ Профиль сохранён"}else pm.textContent=r.error||"Не получилось"};
+  ps.onclick=async()=>{ps.disabled=pickFile.disabled=removePic.disabled=true;const set={av:P.av,avatar:P.avatar||"",bg:P.bg,about:about.value,age:age.value,city:city.value,hob:hob.value,genres:gen.value,role:role.value,link:link.value,c:{},show:{age:ageS.c.checked,city:cityS.c.checked}};
+    C.forEach(([k])=>{set.c[k]=ci[k].value;set.show[k]=cs[k].c.checked});const r=await A.call("prof",{set});ps.disabled=pickFile.disabled=removePic.disabled=false;
+    if(r.prof){photoMsg.textContent=set.avatar===(r.prof.avatar||"")?"":"Картинка пока не сохранилась на сервере.";const bad=C.filter(([k])=>ci[k].value.trim()&&!r.prof.c[k]).map(x=>x[1]).concat(link.value.trim()&&!r.prof.link?["Ссылка"]:[]);pm.textContent=bad.length?"Сохранено, но не приняты поля: "+bad.join(", ")+" — проверьте формат.":"✅ Профиль сохранён"}else pm.textContent=r.error||"Не получилось"};
   b.append(ps,pm);rp();
+  window.DSAStudio?.(b,u);
   // способы входа
   b.append(el("h2","Способы входа"),el("p","Привяжите несколько — тогда войдёте, даже если что-то одно недоступно. Отвязать можно всё, кроме последнего способа.","muted"));
   const row=(t,btns)=>{const r=el("div",null,"wayrow");r.append(el("span",t),...btns);return r};
@@ -218,7 +326,8 @@ async function show(){const b=$("box"),run=++generation;
   const un=id=>async()=>{const r=await A.call("unlink",{id});if(r.ok)show();else alert(r.error||"Не получилось")};
   if(w.tg)b.append(row("✈️ Telegram — привязан",[mb("Отвязать",un("tg"))]));
   else{const holder=el("div");b.append(row("✈️ Telegram — не привязан",[mb("Привязать",()=>{holder.innerHTML="";holder.append(A.linkTg(show))},"gold")]),holder)}
-  (w.keys||[]).forEach(k=>b.append(row((k.t==="e"?"✉️ Почта ":"📱 Телефон ")+k.m,[mb("Отвязать",un(k.id))])));
+  if(!w.keys.some(k=>k.t==="g"))b.append(A.googleEntry("link",show));
+  (w.keys||[]).forEach(k=>b.append(row((k.t==="g"?"🔐 ":k.t==="e"?"✉️ Почта ":"📱 Телефон ")+k.m,[mb("Отвязать",un(k.id))])));
   const ein=inp("",254,"you@mail.ru","email"),ecode=inp("",6,"Код из письма"),eb=mb("Прислать код",async()=>{eb.disabled=true;const r=await A.call("linkemail",{email:ein.value});eb.disabled=false;em.textContent=r.ok?"Код отправлен — проверьте почту (и «Спам»).":r.error||"Не получилось";if(r.ok){ecode.hidden=false;ec.hidden=false}},"gold"),em=el("p","","muted");
   const ec=mb("Привязать",async()=>{const r=await A.call("linkemail2",{email:ein.value,code:ecode.value.trim()});if(r.ok)show();else em.textContent=r.error||"Не получилось"},"gold");ecode.hidden=true;ec.hidden=true;
   const er=el("div",null,"row");er.append(ein,eb,ecode,ec);b.append(lab("Добавить почту",er),em);

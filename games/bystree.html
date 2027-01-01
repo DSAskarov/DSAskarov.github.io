@@ -35,6 +35,9 @@ h2{font:800 1rem var(--f-d);margin:4px 0 0}
 .hud b{font:800 1.05rem var(--f-d)}
 .note,.credit{font-size:.85rem;color:var(--muted);margin:0}
 .credit a{color:var(--gold)}
+.dsa-support{display:flex;align-items:center;justify-content:center;gap:8px;order:7;width:fit-content;max-width:100%;margin:8px auto;min-height:44px;padding:8px 16px;border:1px solid #aa8740;border-radius:14px;background:#282116;color:#ffe194;font:700 15px/1.35 var(--f-b,sans-serif);text-decoration:none;text-align:center}
+.dsa-support:is(:hover,:focus-visible){background:#40341e;text-decoration:underline;text-underline-offset:3px}
+.dsa-support:focus-visible{outline:3px solid #ffdc7f;outline-offset:3px}
 </style>
 <div class="game">
   <h1>Быстрее <b>нейросети</b></h1>
@@ -46,7 +49,8 @@ h2{font:800 1rem var(--f-d);margin:4px 0 0}
   <p class="note">Классика идёт в таблицу лидеров. «Ловушки»: иногда поле становится зелёным — это обманка, не жмите. «Серия»: 10 попыток, ждать меньше, считается лучший результат. Полная версия — история результатов и режим «Дуэль» для двоих на одном экране — 1 ₽.</p>
   <h2>История классики</h2><ul class="hist" id="hist"><li>Откроется в полной версии</li></ul>
   <div id="buyBox" data-prod="react-full" data-price="1"><p class="note">Купить полную версию можно на сайте площадки: dsaskarov.github.io → «Быстрее нейросети».</p></div>
-  <p class="credit">Игра DSAskarov для площадки «ИИгры онлайн». Поддержать автора: <a href="https://boosty.to/dsaskarov" target="_blank" rel="noopener">Boosty</a> · Telegram @dsaskarov</p>
+  <p class="credit">Игра DSAskarov для площадки «ИИгры онлайн». <a href="https://boosty.to/dsaskarov" target="_blank" rel="noopener">Boosty</a> · Telegram @dsaskarov</p>
+  <a class="dsa-support" href="../?project=p15&amp;support=1#catalog" target="_blank" rel="noopener noreferrer" title="Откроется в новой вкладке"><span aria-hidden="true">♡</span>Поддержать автора<span aria-hidden="true">↗</span></a>
 </div>
 <script>
 const pad=document.getElementById("pad"),$=id=>document.getElementById(id);let st="idle",t0=0,tm=0,res=[],mode=0,fouls=0;

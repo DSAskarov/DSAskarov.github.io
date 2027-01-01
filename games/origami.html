@@ -36,6 +36,9 @@ h1 b{color:var(--gold)}
 .b:disabled{opacity:.45;cursor:not-allowed}
 .msg{min-height:1.4em;margin:0;color:var(--gold);font-weight:600}
 .credit{font-size:.8rem;color:var(--muted);margin:0}
+.dsa-support{display:flex;align-items:center;justify-content:center;gap:8px;order:7;width:fit-content;max-width:100%;margin:8px auto;min-height:44px;padding:8px 16px;border:1px solid #aa8740;border-radius:14px;background:#282116;color:#ffe194;font:700 15px/1.35 var(--f-b,sans-serif);text-decoration:none;text-align:center}
+.dsa-support:is(:hover,:focus-visible){background:#40341e;text-decoration:underline;text-underline-offset:3px}
+.dsa-support:focus-visible{outline:3px solid #ffdc7f;outline-offset:3px}
 </style>
 <div class="game">
   <h1>Оригами-<b>блоки</b></h1>
@@ -46,6 +49,7 @@ h1 b{color:var(--gold)}
   <div class="row"><button class="b" id="rot" type="button">Повернуть (R)</button><button class="b" id="flip" type="button">Отразить (F)</button><button class="b" id="reset" type="button">Собрать заново</button><button class="b main" id="next" type="button" hidden>Следующий лист</button></div>
   <p class="msg" id="msg" aria-live="polite"></p>
   <p class="credit">Пример игры на площадке «ИИгры онлайн». Медитация с таймером: торопиться не обязательно, но таймер всё видит.</p>
+  <a class="dsa-support" href="../?project=p08&amp;support=1#catalog" target="_blank" rel="noopener noreferrer" title="Откроется в новой вкладке"><span aria-hidden="true">♡</span>Поддержать автора<span aria-hidden="true">↗</span></a>
 </div>
 <script>
 const $=id=>document.getElementById(id),SZ=[[3,3,3],[4,4,4],[4,5,4],[5,5,4],[5,6,5],[6,6,5],[6,7,5],[7,7,5]];

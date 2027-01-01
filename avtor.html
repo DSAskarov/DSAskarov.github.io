@@ -2,7 +2,8 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://smartcaptcha.cloud.yandex.ru https://smartcaptcha.yandexcloud.net https://mc.yandex.ru https://mc.yandex.com https://yastatic.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://smartcaptcha.cloud.yandex.ru https://smartcaptcha.yandexcloud.net; font-src https://fonts.gstatic.com; img-src 'self' data: https://smartcaptcha.cloud.yandex.ru https://smartcaptcha.yandexcloud.net https://mc.yandex.ru https://mc.yandex.com; connect-src https://functions.yandexcloud.net https://smartcaptcha.cloud.yandex.ru https://smartcaptcha.yandexcloud.net https://mc.yandex.ru https://mc.yandex.com; frame-src https://smartcaptcha.cloud.yandex.ru https://smartcaptcha.yandexcloud.net https://mc.yandex.ru https://mc.yandex.com; object-src 'none'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="description" content="Открытый профиль автора на «ИИгры онлайн»."><meta property="og:title" content="Профиль автора — ИИгры онлайн"><meta property="og:description" content="Открытый профиль автора на «ИИгры онлайн»."><meta name="theme-color" content="#0B0A0E">
 <link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="icon" type="image/png" sizes="120x120" href="/favicon-120.png">
-<style>*{box-sizing:border-box}html,body{margin:0}[hidden]{display:none!important}</style><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-192.png"><link rel="canonical" href="https://dsaskarov.github.io/avtor.html"><meta property="og:url" content="https://dsaskarov.github.io/avtor.html"><meta property="og:type" content="website"><meta property="og:site_name" content="ИИгры онлайн"><meta property="og:locale" content="ru_RU"><meta name="robots" content="noindex,follow"><script>(function(m,e,t,r,i,k,a){m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};m[i].l=1*new Date();k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a)})(window,document,"script","https://mc.yandex.ru/metrika/tag.js","ym");ym(114027004,"init",{clickmap:true,trackLinks:true,accurateTrackBounce:true,webvisor:true});</script></head><body>
+<style>*{box-sizing:border-box}html,body{margin:0}[hidden]{display:none!important}</style><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-192.png"><link rel="canonical" href="https://dsaskarov.github.io/avtor.html"><meta property="og:url" content="https://dsaskarov.github.io/avtor.html"><meta property="og:type" content="website"><meta property="og:site_name" content="ИИгры онлайн"><meta property="og:locale" content="ru_RU"><meta name="robots" content="noindex,follow"><link rel="stylesheet" href="./creators.css"><script src="./author-price.js"></script><script src="./creators.js"></script>
+<script>(function(m,e,t,r,i,k,a){m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};m[i].l=1*new Date();k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a)})(window,document,"script","https://mc.yandex.ru/metrika/tag.js","ym");ym(114027004,"init",{clickmap:true,trackLinks:true,accurateTrackBounce:true,webvisor:true});</script></head><body>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@700;800;900&family=Golos+Text:wght@400;600&display=swap">
 <style>
 :root{--bg:#0B0A0E;--panel:#16141B;--fg:#F4F4F6;--muted:#B9B6C2;--red:#E8333F;--gold:#E7BD52;--green:#4ADE95;--line:rgba(255,255,255,.12);color-scheme:dark}
@@ -43,11 +44,25 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 const $=id=>document.getElementById(id),el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
 const BG=["linear-gradient(135deg,#FF4A55,#5A0A12)","linear-gradient(135deg,#F6DE8D,#9A6B12)","linear-gradient(135deg,#4ADE95,#0D4A31)","linear-gradient(135deg,#6AA8FF,#0E2A5C)","linear-gradient(135deg,#B48CFF,#3A1A6E)","linear-gradient(135deg,#8B8794,#26242C)"];
 const safe=u=>/^https:\/\/[^\s"'<>`]+$/i.test(u||"")?u:"";
+function showAvatar(node,src){
+  if(typeof src!=="string"||src.length>65559||!src.startsWith("data:image/jpeg;base64,"))return;
+  const image=el("img");image.width=image.height=64;image.alt="";
+  image.style.cssText="border-radius:50%;object-fit:cover";
+  image.onload=()=>node.replaceChildren(image);image.src=src
+}
+function workItem(x){
+  const li=el("li"),id=typeof x.pid==="string"?x.pid:"";
+  let href="";
+  if(/^g:[a-z0-9_-]{1,38}$/i.test(id))href="games/"+id.slice(2)+".html";
+  else if(/^[a-z0-9_-]{1,40}$/i.test(id))href="./?project="+encodeURIComponent(id)+"#catalog";
+  if(!href){li.textContent=x.title;return li}
+  const link=el("a",x.title);link.href=href;li.append(link);return li
+}
 async function load(){const b=$("box"),n=decodeURIComponent(location.hash.slice(1));b.innerHTML="";
   if(n.length<2){b.append(el("h1","Профиль автора"),el("p","Откройте профиль по ссылке со страницы проекта.","muted"));return}
   let p;try{const r=await fetch("https://functions.yandexcloud.net/d4enbk0c6huhltqsm5av?a=profile&nick="+encodeURIComponent(n));p=await r.json();if(!r.ok)throw new Error(p.error)}catch(e){b.append(el("h1","Автор не найден"),el("p",e.message||"Нет связи с сервером","muted"));return}
   document.title=p.nick+" — автор на ИИгры онлайн";
-  const c=el("div",null,"card");c.style.background=BG[p.bg]||BG[0];const a=el("div",p.av,"av");a.setAttribute("aria-hidden","true");const t=el("div");const h=el("h1",p.nick);h.style.cssText="margin:0;color:#fff";t.append(h,el("p","На сайте с "+new Date(p.since).toLocaleDateString("ru-RU",{day:"numeric",month:"long",year:"numeric"})));c.append(a,t);b.append(c);
+  const c=el("div",null,"card");c.style.background=BG[p.bg]||BG[0];const a=el("div",p.av||"🎮","av");showAvatar(a,p.avatar);a.setAttribute("aria-hidden","true");const t=el("div");const h=el("h1",p.nick);h.style.cssText="margin:0;color:#fff";t.append(h,el("p","На сайте с "+new Date(p.since).toLocaleDateString("ru-RU",{day:"numeric",month:"long",year:"numeric"})));c.append(a,t);b.append(c);
   const s=el("div",null,"step");if(p.about)s.append(el("p",p.about));
   const L=[["Роль",p.role],["Возраст",p.age],["Город",p.city],["Увлечения",p.hob],["Любимые жанры",p.genres]].filter(x=>x[1]);
   if(L.length){const d=el("div",null,"checks");L.forEach(([k,v])=>d.append(el("div",k+": "+v,"i")));s.append(d)}
@@ -56,8 +71,8 @@ async function load(){const b=$("box"),n=decodeURIComponent(location.hash.slice(
   if(cs.tg)links.push(["Telegram "+cs.tg,"https://t.me/"+cs.tg.replace(/^@/,"")]);if(cs.vk)links.push(["VK","https://vk.com/"+cs.vk]);if(cs.email)links.push([cs.email,"mailto:"+cs.email]);
   if(cs.phone)links.push([cs.phone,"tel:"+cs.phone.replace(/[^\d+]/g,"")]);if(safe(cs.other))links.push(["Другая соцсеть",safe(cs.other)]);
   if(links.length){s.append(el("h2","Контакты"));const r=el("div",null,"row");links.forEach(([t,u])=>{const x=el("a",t,"btn ghost sm");x.href=u;if(/^https/.test(u)){x.target="_blank";x.rel="noopener noreferrer nofollow ugc"}r.append(x)});s.append(r)}
-  s.append(el("h2","Проекты"));if((p.projects||[]).length){const ul=el("ul");p.projects.forEach(x=>ul.append(el("li",x.title)));s.append(ul,(()=>{const x=el("a","Открыть каталог →");x.href="./#catalog";return x})())}else s.append(el("p","Пока нет опубликованных проектов.","muted"));
-  if(!s.children.length)s.append(el("p","Автор пока ничего о себе не рассказал.","muted"));b.append(s)}
+  s.append(el("h2","Проекты"));if((p.projects||[]).length){const ul=el("ul");p.projects.forEach(x=>ul.append(workItem(x)));s.append(ul,(()=>{const x=el("a","Открыть каталог →");x.href="./#catalog";return x})())}else s.append(el("p","Пока нет опубликованных проектов.","muted"));
+  if(!s.children.length)s.append(el("p","Автор пока ничего о себе не рассказал.","muted"));b.append(s);window.DSAProfile?.(s,n,p)}
 addEventListener("hashchange",load);load();
 </script><script>/* Панель навигации «ИИгр»: назад, главная, игры, мастерская, кабинет; в играх — возврат в меню игры. На телефоне — крупные значки с подписями, как в приложениях */
 (function(){if(document.getElementById("iigry-nav")||(/IIgryApp/.test(navigator.userAgent)&&/\/games\//.test(location.pathname)))return;const P=location.pathname,inG=/\/games\//.test(P),base=inG?"../":"./",here=P.replace(/^.*\//,"")||"index.html",APP=/IIgryApp/.test(navigator.userAgent)&&inG;
