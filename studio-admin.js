@@ -199,7 +199,23 @@
       filter.onchange=paint;
       review.append(field("Статус проверки",filter),rows);
       paint();
-      content.replaceChildren(benefits,review);
+      const invite=section("Приглашение автору"),channel=make("input"),title=make("input"),draft=make("textarea"),resultCopy=msg();
+      channel.placeholder="Как обратиться к автору";title.placeholder="Название проекта";
+      channel.maxLength=60;title.maxLength=100;draft.rows=10;
+      function prepare(){
+        const who=channel.value.trim(),project=title.value.trim(),left=Math.max(0,10-count);
+        draft.value="Привет"+(who?", "+who:"")+"! Предлагаю добавить "+(project?"«"+project+"»":"твой проект")+" на «прИИложения». Можно продолжать выкладывать обновления в своём канале. У нас будет одна ссылка на актуальную версию, демо, другие работы и твой канал. Читатели смогут оставить отзыв, сообщить об ошибке или предложить помощь. Размещение бесплатное."+
+          (left?" Для первых десяти подтверждённых авторов есть значок основателя и полгода без комиссии площадки с личной поддержки.":"")+
+          " Как тебе идея начать с одной работы? https://dsaskarov.github.io/kak-opublikovat.html";
+        resultCopy.textContent="Черновик готов. Автоматической отправки нет."
+      }
+      const copy=button("Скопировать",async()=>{
+        try{await navigator.clipboard.writeText(draft.value);resultCopy.textContent="Скопировано. Ничего не отправлено."}
+        catch{draft.focus();draft.select();resultCopy.textContent="Текст выделен. Скопируйте его вручную."}
+      });
+      invite.append(field("Имя или ник",channel),field("Проект",title),button("Подготовить текст",prepare),field("Черновик",draft),copy,resultCopy);
+      prepare();
+      content.replaceChildren(benefits,invite,review);
     }
     load();
   };

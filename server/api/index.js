@@ -178,6 +178,7 @@ const rawIp = (event, hd) => (event.requestContext && event.requestContext.ident
 // Оплата через ЮKassa (API). Цены — только на сервере, клиенту не доверяем. Ключ — в переменной окружения из GitHub Secrets.
 const SITE = "https://dsaskarov.github.io";
 const PRODUCTS = {
+  "hronika-life": {price:"100.00",game:"hronika",title:"Хроника дня — Android, бессрочный доступ"},
   "voice-life": {price:"1000.00",game:"ozvuchka",title:"Дикторская озвучка — бессрочный доступ"},
   "post-full":  { price: "49.00", game: "pochtalyon", title: "Полная версия игры «Звёздный почтальон»" },
   "react-full": { price: "1.00",  game: "bystree",    title: "Полная версия игры «Быстрее нейросети»" }
@@ -195,6 +196,7 @@ async function setSt(id, st) { await q(`DECLARE $id AS Utf8; DECLARE $st AS Utf8
 async function syncOrder(id, o) {
   if (!o || !o.pid || o.st === "succeeded" || o.st === "canceled" || !YK_SECRET) return o;
   const p = await yk("payments/" + encodeURIComponent(o.pid)); if (!p || !p.metadata || p.metadata.order !== id) return o;
+  if(o.prod===DIARY && (o.st!=="pending"||!validDiaryPayment(p,id)||p.id!==o.pid||(p.status==="succeeded"&&(p.paid!==true||Number(p.refunded_amount?.value||0)!==0))))return o;
   if(o.prod===VOICE && (o.st!=="pending" || !validVoicePayment(p,id) || p.id!==o.pid || (p.status==="succeeded" && (!p.paid || Number(p.refunded_amount?.value||0)>0))))return o;
   const P = PRODUCTS[o.prod]; if (p.status === "succeeded" && !(p.amount && p.amount.value === P.price && p.amount.currency === "RUB")) return o;
   const fresh = p.status !== o.st && p.status === "succeeded";
@@ -602,6 +604,33 @@ async function googleAccount(b, origin, ip) {
   if(await isBanned(uid))return err(403,"Вход ограничен.");
   return reply(200,{st:"ok",token:await newSession(uid)},origin);
 }
+// Separate transactional credentials. Never pass the legacy password to another provider.
+function codeTransport(c) {
+  if (!c || !/^[a-z0-9][a-z0-9._+-]{0,62}@dsaproject\.com$/.test(c.from) ||
+      !["yandex", "resend"].includes(c.provider) || !/^[\x21-\x7e]{8,180}$/.test(c.secret)) throw Error("mail settings");
+  const y = c.provider === "yandex";
+  return require("nodemailer").createTransport({
+    host: y ? "smtp.yandex.ru" : "smtp.resend.com", port: 465, secure: true,
+    connectionTimeout: 4000, greetingTimeout: 4000, socketTimeout: 7000,
+    auth: { user: y ? c.from : "resend", pass: c.secret }
+  });
+}
+async function codeSender() {
+  const raw = await cfgGet("code_mail_enc");
+  if (!raw) return (await smtpPass()) ? { legacy: true } : null;
+  try {
+    const c = JSON.parse(smtpDec(raw));
+    return { from: c.from, transport: codeTransport(c) };
+  } catch (_) { return null; }
+}
+async function deliverCode(sender, to, subject, text) {
+  if (sender.legacy) return sendMail(to, subject, text);
+  try {
+    const info = await sender.transport.sendMail({ from: { name: "DSAProject", address: sender.from }, to, subject,
+      text: text + "\n\nDSAProject · https://dsaskarov.github.io/kabinet.html\nНикому не сообщайте код. Если вы его не запрашивали, удалите письмо." });
+    return !!info.accepted?.length;
+  } catch (_) { return false; }
+}
 async function authOf(k) { return (await q(`DECLARE $k AS Utf8; SELECT uid FROM uauth WHERE k=$k;`, { $k: u8(k) }))[0] || null }
 async function authsOf(uid) { const r = await q(`SELECT k, uid FROM uauth;`); return r.filter(x => x.uid === uid).map(x => x.k) }
 async function newUser(chat) { const u = { uid: crypto.randomBytes(8).toString("hex"), chat: chat || "", nick: "Автор-" + crypto.randomBytes(2).toString("hex").toUpperCase(), ts: Date.now() };
@@ -669,6 +698,51 @@ async function profOf(uid) { const r = (await q(`DECLARE $u AS Utf8; SELECT j FR
 const NEED = { error: "Подтвердите, что вы не робот.", need: "captcha" };
 const parse = event => { try { return JSON.parse(event.isBase64Encoded ? Buffer.from(event.body || "", "base64").toString() : event.body || "{}") || {} } catch (_) { return null } };
 
+// Aggregate counters. Only verified projects and identities can own a series.
+function metricKey(kind,target){return "am:"+kind+":"+Hs("am|"+target).slice(0,32)}
+async function engagement(b,ip,ua,origin){
+ const ignore=()=>reply(200,{ok:true},origin);
+ const {kind,target}=b;
+ if(!ua||/bot|spider|crawler|headless|preview/i.test(ua)||!["card","file","tip","channel"].includes(kind)||typeof target!=="string"||target.length>40)return ignore();
+ const now=Date.now(),key="am:"+ip,lim=await limit(key,now,0,180);
+ if(lim.err)return ignore();
+ const {s}=await studioRead();let id=target;
+ if(kind==="card"||kind==="file"){
+  if(!isPid(target)||!s.claims.some(c=>c.kind==="work"&&c.pid===target&&c.status==="verified"))return ignore()
+ }else{
+  const owner=await q("DECLARE $n AS Utf8; SELECT uid FROM users WHERE nick=$n;",{$n:u8(target)});
+  if(owner.length!==1)return ignore();id=owner[0].uid;
+  if(!s.claims.some(c=>c.kind===(kind==="tip"?"support":"channel")&&c.uid===id&&c.status==="verified"&&c.expires>now))return ignore()
+ }
+ const params={$k:u8(metricKey(kind,id)),$d:u8(dayNow()),$ip:u8(key),$t:u64(now),$c:u64(lim.cnt+1)};
+ await q("DECLARE $k AS Utf8; DECLARE $d AS Utf8; DECLARE $ip AS Utf8; DECLARE $t AS Uint64; DECLARE $c AS Uint64; "+
+ "$current=SELECT cnt FROM hstat WHERE day=$d AND k=$k; "+
+ "UPSERT INTO hstat (day,k,cnt) SELECT $d AS day,$k AS k,COALESCE(MAX(cnt),0ul)+1ul AS cnt FROM $current; "+
+ "UPSERT INTO rl (ip,ts,cnt) VALUES ($ip,$t,$c);",params);
+ return ignore()
+}
+async function insights(id){
+ const {s}=await studioRead(),ids=[...new Set(s.claims.filter(c=>c.kind==="work"&&c.uid===id&&c.status==="verified").map(c=>c.pid))];
+ const keys=[metricKey("channel",id),metricKey("tip",id),...ids.flatMap(p=>[metricKey("file",p),metricKey("card",p)])];
+ const params={$d:u8(dayNow(13))};let declares="DECLARE $d AS Utf8; ";
+ const filter=keys.map((v,i)=>{const a="$k"+i;params[a]=u8(v);declares+="DECLARE "+a+" AS Utf8; ";return "k="+a});
+ const rows=await q(declares+"SELECT k,SUM(cnt) AS n FROM hstat WHERE day >= $d AND ("+filter.join(" OR ")+") GROUP BY k;",params);
+ const sums=new Map(rows.map(x=>[x.k,num(x.n)])),get=(kind,target)=>sums.get(metricKey(kind,target))||0;
+ const own=ids.length?await q("DECLARE $u AS Utf8; SELECT pid,title FROM own WHERE uid=$u;",{$u:u8(id)}):[];
+ return {channel:get("channel",id),tip:get("tip",id),projects:ids.map(pid=>({pid,title:own.find(o=>o.pid===pid)?.title||"",card:get("card",pid),file:get("file",pid)}))}
+}
+
+async function publicationGate(id,admin,ack){
+ const r=await q("DECLARE $id AS Utf8; SELECT verdict FROM checks WHERE id=$id;",{$id:u8(id)});
+ const verdict=r[0]?.verdict;
+ if(verdict==="ok")return "";
+ if(verdict==="bad")return "Проверка выявила опасность. Нужна исправленная заявка.";
+ if(verdict==="warn"){
+  if(admin&&ack===true)return "";
+  return "Есть замечания. Нужна дополнительная ручная проверка администратором."
+ }
+ return "Дождитесь результата автоматической проверки перед публикацией."
+}
 // Author pilot. All decisions use account IDs. Only the server can assign badges.
 const studioKey="dsa:creators:1";
 function authorCheck(ok,message,status=400){if(!ok)throw Object.assign(new Error(message),{authorStatus:status})}
@@ -882,10 +956,17 @@ function studioModel(s,users,now){
    });
    authorCheck(root.uid===id||parts.some(x=>x.uid===root.uid&&x.percent>=10),"Добавьте автора оригинала с долей от 10%.");
    authorCheck([...mandatory].every(member=>participants.has(member)),"Добавьте всех авторов промежуточных версий. Для повторяющихся имён укажите общую долю.");
+   const current=s.contracts.find(d=>d.pid===b.pid&&d.owner===id&&d.status==="agreed"&&validDeal(d));
+   authorCheck(!current||current.parts.every(p=>participants.has(p.uid)),"Нельзя исключать участников действующего соглашения без пересмотра прав.");
    authorCheck(sum<=80,"Автору новой версии должно остаться не менее 10%.");
    const total=Math.round(b.net*100/(90-sum)),platform=Math.round(total/10);
-   let left=total-platform-b.net;
-   parts.forEach((x,i)=>{x.amount=i===parts.length-1?left:Math.round(total*x.percent/100);left-=x.amount;authorCheck(x.amount>0,"Сумма слишком мала для этих долей.")});
+   const distributable=total-platform-b.net;
+   let left=distributable;
+   // Use largest remainders for kopecks, independent of order in the form.
+   for(const p of parts){p.amount=Math.floor(distributable*p.percent/sum);left-=p.amount}
+   const rank=parts.slice().sort((a,b)=>(distributable*b.percent%sum)-(distributable*a.percent%sum)||a.uid.localeCompare(b.uid));
+   for(let i=0;i<rank.length&&left>0;i++){rank[i].amount++;left--}
+   authorCheck(parts.every(p=>p.amount>0),"Сумма слишком мала для этих долей.");
    authorCheck(!left&&total<=10000000,"Цена выше лимита или не делится. Проверьте сумму.");
    parts.push({uid:id,pid:b.pid,proof:own.id,percent:90-sum,amount:b.net});
    s.contracts=s.contracts.filter(d=>d.owner!==id||d.pid!==b.pid||d.status==="agreed");
@@ -1081,6 +1162,81 @@ async function voiceAccess(b,u,origin,ip){
  return send(200,{access:false,pending:true,created:true,url,price:voicePrice})
 }
 
+const DIARY="hronika-life",diaryPrice=PRODUCTS[DIARY].price;
+// Release lock. Opening sales requires a reviewed release with a tested, signed APK,
+// a verified download path and updated recovery tests. Disabled on production.
+const DIARY_SALES_OPEN=false;
+function diaryURL(raw){
+ try{const u=new URL(raw);return u.protocol==="https:"&&!u.username&&!u.password&&!u.port&&/(^|\.)(yookassa|yoomoney)\.ru$/.test(u.hostname)?u.href:null}catch{return null}
+}
+function validDiaryPayment(p,id){
+ return !!p && p.metadata?.prod===DIARY && p.metadata?.order===id && p.amount?.value===diaryPrice && p.amount?.currency==="RUB" && p.test===false
+}
+async function diaryAccess(b,u,origin,ip){
+ const send=(n,o)=>reply(n,o,origin);
+ const off=()=>send(503,{error:"Оплата временно недоступна. Проверьте покупки позже."});
+ const ready=!!(YK_SECRET&&YK_SHOP);
+ if(!DIARY_SALES_OPEN&&b.op==="diaryBuy")return off();
+ const paid=id=>send(200,{access:true,prod:DIARY,price:diaryPrice,lifetime:true,code:diaryCode(id)});
+ if((await teamOfUser(u))?.role==="admin"||(u.chat&&await isAdminChat(u.chat)))return paid(adminDay());
+  const rows=await q("DECLARE $u AS Utf8; DECLARE $p AS Utf8; SELECT id FROM purch WHERE uid=$u AND prod=$p;",{$u:u8(u.uid),$p:u8(DIARY)});
+ let pending=null;
+ for(const row of rows){
+  const o=await getOrder(row.id);
+  if(!o||o.prod!==DIARY)return off();
+  if(o.st==="succeeded")return await diaryPaid(o,row.id)?paid(row.id):off();
+  if(o.st==="pending")pending={o,id:row.id}
+ }
+ if(!ready)return off();
+ if(pending){
+  const {id,o}=pending;
+  const p=await yk("payments/"+encodeURIComponent(o.pid));
+  if(!validDiaryPayment(p,id)||p.id!==o.pid)return off();
+  if(p.status==="succeeded"||p.status==="canceled"){
+   const current=await syncOrder(id,o);
+   if(current.st==="succeeded")return paid(id);
+   if(current.st!=="canceled")return off();
+   return send(200,{access:false,price:diaryPrice,canceled:true})
+  }
+  return send(200,{access:false,pending:true,url:DIARY_SALES_OPEN?diaryURL(p.confirmation?.confirmation_url||await cfgGet("diary:url:"+id)):null,price:diaryPrice})
+ }
+ if(b.op==="diaryStatus")return send(200,{access:false,price:diaryPrice});
+ if(!DIARY_SALES_OPEN||b.op!=="diaryBuy")return off();
+ if(b.accept!==diaryPrice||b.prod!==DIARY)return send(400,{error:"Подтвердите стоимость."});
+ const now=Date.now(),key="diary:"+ip,lim=await limit(key,now,4000,15);
+ if(lim.err)return send(429,{error:lim.err});
+ const id=Hs("diary-order:"+u.uid+"|"+rows.map(x=>x.id).sort().join(",")).slice(0,24);
+ const p=await yk("payments",{method:"POST",headers:{"Idempotence-Key":id},body:JSON.stringify({
+  amount:{value:diaryPrice,currency:"RUB"},capture:true,description:PRODUCTS[DIARY].title,
+  confirmation:{type:"redirect",return_url:SITE+"/hronika.html?return=1"},metadata:{prod:DIARY,order:id}})});
+ const url=diaryURL(p?.confirmation?.confirmation_url);
+ if(!validDiaryPayment(p,id)||!p.id||p.status!=="pending"||!url)return off();
+ try{
+  await q(`DECLARE $u AS Utf8; DECLARE $id AS Utf8; DECLARE $p AS Utf8; DECLARE $pid AS Utf8; DECLARE $st AS Utf8;
+   DECLARE $ts AS Uint64; DECLARE $ip AS Utf8; DECLARE $c AS Uint64; DECLARE $k AS Utf8; DECLARE $v AS Utf8;
+   INSERT INTO orders (id,prod,pid,st,ts) VALUES ($id,$p,$pid,$st,$ts);
+   INSERT INTO purch (uid,id,prod,ts) VALUES ($u,$id,$p,$ts);
+   UPSERT INTO cfg (k,v) VALUES ($k,$v);
+   UPSERT INTO rl (ip,ts,cnt) VALUES ($ip,$ts,$c);`,
+   {$u:u8(u.uid),$id:u8(id),$p:u8(DIARY),$pid:u8(p.id),$st:u8("pending"),$ts:u64(now),$ip:u8(key),$c:u64(lim.cnt+1),$k:u8("diary:url:"+id),$v:u8(url)})
+ }catch{return send(409,{error:"Обновите статус покупки перед повтором."})}
+ return send(200,{access:false,pending:true,created:true,url,price:diaryPrice})
+}
+
+
+function adminDay(){return "ffffffffff"+String(Math.floor(Date.now()/86400000)).padStart(14,"0")}
+function diaryCode(id){return id+"."+crypto.createHmac("sha256",salt).update("hronika-update-v1/"+id).digest("hex")}
+async function diaryPaid(o,id){
+ if(!o||o.prod!==DIARY||o.st!=="succeeded"||!o.pid)return false;
+ const p=await yk("payments/"+encodeURIComponent(o.pid));
+ return validDiaryPayment(p,id)&&p.id===o.pid&&p.status==="succeeded"&&p.paid===true&&Number(p.refunded_amount?.value||0)===0;
+}
+async function diaryVerify(b,origin){
+ const code=String(b?.code||""),id=code.slice(0,24);
+ if(!/^[a-f0-9]{24}[.][a-f0-9]{64}$/.test(code)||!crypto.timingSafeEqual(Buffer.from(code),Buffer.from(diaryCode(id))))return reply(403,{access:false},origin);
+ const access=id===adminDay()||await diaryPaid(await getOrder(id),id);
+ return reply(access?200:403,{prod:DIARY,access},origin);
+}
 exports.handler = async (event, ctx) => {
   const hd = event.headers || {}, origin = hd.Origin || hd.origin || "";
   const method = event.httpMethod || "GET", qs = event.queryStringParameters || {}, a = qs.a || "";
@@ -1150,13 +1306,44 @@ exports.handler = async (event, ctx) => {
     const got = String(hd["X-Cron-Key"] || hd["x-cron-key"] || "");
     if (!TG_SECRET || !same(got.padEnd(48).slice(0, 48), TG_SECRET)) return { statusCode: 403, body: "no" };
     await db(ctx); const b = parse(event) || {};
-    if (b.done) { await cfgSet("backup_last", JSON.stringify({ ts: Date.now(), ok: !!b.ok, size: Number(b.size) || 0 })); return { statusCode: 200, body: "{}" } }
-    const SKIP = new Set(["usess", "msess", "ucode", "rl", "checks", "hits"]), out = {}, cut = [];
-    for (const t of ["users", "uauth", "uprof", "ulogin", "team", "teamacc", "own", "orders", "purch", "receipts", "scores", "rate", "inbox", "msgs", "replies", "mgames", "tg", "tglink", "tgout", "statsub", "bans", "prio", "devs", "dlscan", "modlog", "mgon", "pv", "hstat", "cfg"]) {
-      if (SKIP.has(t)) continue; try { const r = await q(`SELECT * FROM ${t};`); out[t] = r; if (r.length >= 1000) cut.push(t) } catch (_) {} }
-    const json = JSON.stringify({ v: 1, ts: Date.now(), cut, tables: out }, (k, v) => v && typeof v === "object" && "low" in v && "high" in v ? String(v) : v);
-    let tok = ""; try { tok = smtpDec(await cfgGet("ydisk_enc")) } catch (_) {}
-    return { statusCode: 200, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: tok, gz: zlib.gzipSync(json).toString("base64"), cut }) };
+    if (b.done) {
+      const record={ts:Date.now(),ok:b.ok===true,size:Number(b.size)||0,verified:b.ok===true&&b.verified===true};
+      if(record.verified&&/^run-[0-9]{8}-[0-9]+-[0-9]+$/.test(b.folder))record.folder=b.folder;
+      if(["disk","export","integrity","upload","network"].includes(b.error))record.error=b.error;
+      await cfgSet("backup_last",JSON.stringify(record));return {statusCode:200,body:"{}"}
+    }
+    const response=body=>({statusCode:200,headers:{"Content-Type":"application/json","Cache-Control":"no-store"},body:JSON.stringify(body)});
+    let tok="";try{tok=smtpDec(await cfgGet("ydisk_enc"))}catch(_){}
+    if(!tok)return response({error:"disk"});
+    // Recovery data only. Never replay login codes, queued messages or sessions.
+    const pk={users:"uid",uauth:"k",uprof:"uid",team:"name",teamacc:"uid",own:"id",orders:"id",purch:"uid,id",receipts:"id",scores:"game,nk",rate:"pid,k",inbox:"id",msgs:"room,ts,id",replies:"id,ts",mgames:"uid,gid",tg:"chat",statsub:"name",bans:"ip",prio:"id",devs:"dev",dlscan:"h",modlog:"ts,id",mgon:"d",pv:"pid,day,dev",hstat:"day,k",cfg:"k"};
+    const tables={},offsets={};
+    try {
+      // Read in rounds to fit YDB response limits. Never accept a truncated result.
+      let pending=Object.keys(pk);
+      while(pending.length){
+        const next=[];
+        for(const t of pending){
+          const n=offsets[t]||0,step=t==="uprof"?24:t==="cfg"?10:500;
+          const rows=await driver.tableClient.withSession(async session=>{
+            const order=pk[t].split(",").map(k=>String.fromCharCode(96)+k+String.fromCharCode(96)).join(",");
+            const result=await session.executeQuery("SELECT * FROM "+t+" ORDER BY "+order+" LIMIT "+step+" OFFSET "+n+";");
+            const rs=result.resultSets?.[0];
+            if(!rs)throw Error("missing backup table");
+            const items=TypedData.createNativeObjects(rs);
+            if((rs.truncated&&!items.length)||n+items.length>100000)throw Error("backup size");
+            if(rs.truncated||items.length===step)next.push(t);
+            return items
+          });
+          (tables[t]??=[]).push(...rows);offsets[t]=n+rows.length
+        }
+        pending=next
+      }
+      const json=JSON.stringify({v:2,ts:Date.now(),cut:[],counts:offsets,tables},(k,v)=>v&&typeof v==="object"&&"low" in v&&"high" in v?String(v):v);
+      const gz=zlib.gzipSync(json).toString("base64");
+      if(gz.length>3000000)return response({error:"export"});
+      return response({token:tok,gz,cut:[]})
+    }catch(_){return response({error:"export"})}
   }
   // Режим технических работ: включается автоматически перед обновлением сайта и выключается после
   if (a === "maint" && method === "POST") {
@@ -1217,6 +1404,8 @@ exports.handler = async (event, ctx) => {
   if (!ORIGINS.includes(origin)) return reply(403, { error: "Запрос с чужого сайта" }, origin);
   try { try { await db(ctx) } catch (_) { await new Promise(r => setTimeout(r, 700)); await db(ctx) } } catch (e) { console.error("db", e && e.message); return reply(503, { error: "Сервер просыпается, попробуйте через минуту", detail: process.env.DEBUG === "1" ? String(e && e.message).slice(0, 300) : undefined, tok: process.env.DEBUG === "1" ? !!(ctx && ctx.token) : undefined }, origin) }
 
+  if(a==="hronikaCheck"&&method==="POST")return diaryVerify(parse(event),origin);
+  if(a==="hronika"&&method==="GET")return reply(200,{prod:DIARY,price:diaryPrice,available:DIARY_SALES_OPEN&&!!(YK_SECRET&&YK_SHOP)},origin);
   if(a==="voice"&&method==="GET")return reply(200,{prod:VOICE,price:voicePrice,lifetime:true,available:!!(YK_SECRET&&YK_SHOP)},origin);
   if(a==="creators"&&method==="GET")return await studioAPI(qs,null,false,origin,true);
   if (a === "news" && method === "GET") return reply(200,await newsFeed(),origin);
@@ -1367,9 +1556,9 @@ exports.handler = async (event, ctx) => {
     const lim = await limit("C:" + ip, now, 20000, 10); if (lim.err) return reply(429, { error: lim.err }, origin);
     await q(`DECLARE $ip AS Utf8; DECLARE $ts AS Uint64; DECLARE $c AS Uint64; UPSERT INTO rl (ip, ts, cnt) VALUES ($ip, $ts, $c);`, { $ip: u8("C:" + ip), $ts: u64(now), $c: u64(lim.cnt + 1) });
     if (a === "elogin") { const e = normEmail(b.email); if (!EMAIL_RE.test(e)) return reply(400, { error: "Проверьте адрес почты" }, origin);
-      if (!(await smtpPass())) return reply(503, { error: "Вход по почте включится в ближайшие дни. Пока войдите через Telegram." }, origin);
+      const sender = await codeSender(); if (!sender) return reply(503, { error: "Вход по почте включится в ближайшие дни. Пока войдите через Telegram." }, origin);
       const c = await codeMake("e:" + e); if (c.err) return reply(429, { error: c.err }, origin);
-      if (!(await sendMail(e, "Код входа на «ИИгры онлайн»: " + c.code, "Ваш код для входа: " + c.code + "\nОн действует 10 минут. Никому его не сообщайте — даже команде сайта."))) return reply(502, { error: "Не получилось отправить письмо — попробуйте позже или войдите через Telegram." }, origin);
+      if (!(await deliverCode(sender, e, "Код входа в DSAProject", "Ваш код для входа: " + c.code + "\nОн действует 10 минут. Никому его не сообщайте — даже команде сайта."))) return reply(502, { error: "Не получилось отправить письмо — попробуйте позже или войдите через Telegram." }, origin);
       return reply(200, { ok: true }, origin) }
     const ph = normPhone(b.phone); if (!ph) return reply(400, { error: "Проверьте номер: например, +7 900 123-45-67" }, origin);
     const au = await authOf("p:" + ph), u = au && (await q(`DECLARE $u AS Utf8; SELECT chat FROM users WHERE uid=$u;`, { $u: u8(au.uid) }))[0];
@@ -1391,6 +1580,7 @@ exports.handler = async (event, ctx) => {
     return reply(200, pub, origin) }
   if (a === "u" && method === "POST") { const b = parse(event) || {}, op = String(b.op || ""), u = await userOf(b.token);
     if (!u) return reply(401, { error: "Войдите заново", need: "login" }, origin);
+    if(op==="insights")return reply(200,await insights(u.uid),origin);
     if(op==="creators")return await studioAPI(b,u,false,origin);
     if (op === "me") { const tm = await teamOfUser(u), adm = !!(tm && tm.role === "admin") || await isAdminChat(u.chat); return reply(200, { user: { nick: u.nick, since: num(u.ts), named: !/^Автор-/.test(u.nick) }, admin: adm, team: tm ? { name: tm.name, role: tm.role, title: ROLES[tm.role].t, perms: ROLES[tm.role].p } : null, projects: await myProjects(u.uid, adm) }, origin) }
     if (op === "nick") { const n = clean(b.nick, 30).replace(/^@/, ""), tm = await teamOfUser(u); if (tm ? (n.length < 2 || BAD.test(n) || LINK.test(n) || /^Автор-/i.test(n)) : nickBad(n)) return reply(400, { error: "Ник от 2 до 30 знаков, без ссылок и служебных слов" }, origin);
@@ -1407,22 +1597,23 @@ exports.handler = async (event, ctx) => {
       return reply(200, { prof: await profOf(u.uid) || profClean({}) }, origin) }
     if (op === "ways") { const ks = await authsOf(u.uid); return reply(200, { tg: !!u.chat, email: ks.filter(k => k.startsWith("e:")).map(mask), phone: ks.filter(k => k.startsWith("p:")).map(mask), keys: ks.filter(k => !k.startsWith("t:")).map(k => ({ id: Hs("k|" + k).slice(0, 16), t: k[0], m: mask(k) })) }, origin) }
     if (op === "whoami") return reply(200, { nick: u.nick, named: !/^Автор-/.test(u.nick) }, origin);
+    if(op==="diaryStatus"||op==="diaryBuy")return diaryAccess(b,u,origin,ipOf(event,hd));
     if (op==="voiceStatus"||op==="voiceBuy")return voiceAccess(b,u,origin,ipOf(event,hd));
     if (op === "purch") { // мои покупки: привязать оплаченные в этом браузере заказы и вернуть список
       for (const c of (Array.isArray(b.claim) ? b.claim : []).slice(0, 20)) { const id = String(c && c.id || ""); if (!ORDER_ID.test(id)) continue;
-        const o = await syncOrder(id, await getOrder(id)); if (!o || o.prod===VOICE || o.st !== "succeeded" || !PRODUCTS[o.prod]) continue;
+        const o = await syncOrder(id, await getOrder(id)); if (!o || [VOICE,DIARY].includes(o.prod) || o.st !== "succeeded" || !PRODUCTS[o.prod]) continue;
         if ((await q(`DECLARE $id AS Utf8; SELECT uid FROM purch WHERE id=$id;`, { $id: u8(id) })).some(x => x.uid !== u.uid)) continue;
         await q(`DECLARE $u AS Utf8; DECLARE $id AS Utf8; DECLARE $p AS Utf8; DECLARE $t AS Uint64; UPSERT INTO purch (uid, id, prod, ts) VALUES ($u, $id, $p, $t);`, { $u: u8(u.uid), $id: u8(id), $p: u8(o.prod), $t: u64(Date.now()) }) }
       const out = []; for (const x of await q(`DECLARE $u AS Utf8; SELECT id, prod, ts FROM purch WHERE uid=$u;`, { $u: u8(u.uid) })) {
         let o = await getOrder(x.id); if (o && o.st === "pending") o = await syncOrder(x.id, o); if (!o || o.prod!==x.prod || o.st !== "succeeded" || !PRODUCTS[x.prod]) continue;
-        out.push({ id: x.id, prod: x.prod, title: PRODUCTS[x.prod].title, game: PRODUCTS[x.prod].game, lic: x.prod===VOICE?undefined:licOf(x.id, x.prod), ts: num(x.ts) }) }
+        out.push({ id: x.id, prod: x.prod, title: PRODUCTS[x.prod].title, game: PRODUCTS[x.prod].game, lic: [VOICE,DIARY].includes(x.prod)?undefined:licOf(x.id, x.prod), ts: num(x.ts) }) }
       return reply(200, { items: out }, origin) }
     if (op === "linkemail") { const e = normEmail(b.email); if (!EMAIL_RE.test(e)) return reply(400, { error: "Проверьте адрес почты" }, origin);
-      if (!(await smtpPass())) return reply(503, { error: "Привязка почты включится в ближайшие дни." }, origin);
+      const sender = await codeSender(); if (!sender) return reply(503, { error: "Привязка почты включится в ближайшие дни." }, origin);
       if ((await authsOf(u.uid)).filter(k => k.startsWith("e:")).length >= 2) return reply(400, { error: "К аккаунту можно привязать не больше двух почт. Отвяжите одну, чтобы добавить другую." }, origin);
       const au = await authOf("e:" + e); if (au) return reply(400, { error: au.uid === u.uid ? "Эта почта уже привязана" : "Эта почта уже привязана к другому аккаунту" }, origin);
       const c = await codeMake("le:" + u.uid + ":" + e, u.uid); if (c.err) return reply(429, { error: c.err }, origin);
-      if (!(await sendMail(e, "Код привязки почты: " + c.code, "Код, чтобы привязать эту почту к аккаунту «" + u.nick + "»: " + c.code + "\nДействует 10 минут."))) return reply(502, { error: "Не получилось отправить письмо" }, origin);
+      if (!(await deliverCode(sender, e, "Код привязки почты DSAProject", "Код, чтобы привязать эту почту к аккаунту «" + u.nick + "»: " + c.code + "\nДействует 10 минут."))) return reply(502, { error: "Не получилось отправить письмо" }, origin);
       return reply(200, { ok: true }, origin) }
     if (op === "linkemail2") { const e = normEmail(b.email), r = await codeCheck("le:" + u.uid + ":" + e, b.code); if (r.err) return reply(400, { error: r.err }, origin);
       if ((await authsOf(u.uid)).filter(k => k.startsWith("e:")).length >= 2) return reply(400, { error: "К аккаунту можно привязать не больше двух почт. Отвяжите одну, чтобы добавить другую." }, origin);
@@ -1455,6 +1646,8 @@ exports.handler = async (event, ctx) => {
   // Мини-игра на время технических работ: общая копилка звёзд, кто сейчас на сайте и короткие реакции
   if (a === "dlcheck" && method === "POST") { const b = parse(event) || {}, url = String(b.url || "").trim(), pid = clean(b.pid, 40), au = clean(b.author, 40);
     if (!/^https:\/\/[^\s"'<>`]{4,490}$/i.test(url)) return reply(400, { error: "Некорректная ссылка на файл" }, origin);
+    try{const parsed=new URL(url);if(parsed.username||parsed.password||parsed.port||parsed.search||parsed.hash)throw Error()}
+    catch{return reply(400,{error:"Для проверки нужна прямая открытая ссылка без ключей и параметров."},origin)}
     const now = Date.now(), h = crypto.createHash("sha256").update(url).digest("hex").slice(0, 32);
     let row = (await q(`DECLARE $h AS Utf8; SELECT st, why, ts FROM dlscan WHERE h=$h;`, { $h: u8(h) }))[0];
     const fresh = row && (row.st === "bad" || row.st === "ok" || (row.st === "clean" && num(row.ts) > now - 7 * 864e5));
@@ -1467,7 +1660,8 @@ exports.handler = async (event, ctx) => {
         reply_markup: { inline_keyboard: [[{ text: "🚫 Забанить автора", callback_data: "UB:" + h }], [{ text: "✅ Ложная тревога — разрешить", callback_data: "UA:" + h }]] } }).catch(() => {}) }
     if (row.st === "bad") return reply(200, { ok: false, error: "Скачивание заблокировано: антивирусы нашли угрозу в этом файле. Команда уже проверяет." }, origin);
     if (row.st === "pending") return reply(200, { ok: false, error: "Файл впервые проверяется антивирусами — это около минуты. Нажмите «Скачать» ещё раз чуть позже." }, origin);
-    return reply(200, { ok: true, note: row.st === "unknown" ? "Антивирусная проверка сейчас недоступна — будьте осторожны с файлом." : "" }, origin) }
+    if(!["ok","clean"].includes(row.st)) return reply(503,{ok:false,error:"Проверка ссылки недоступна. Скачивание отложено, повторите позже."},origin);
+    return reply(200,{ok:true},origin) }
   if (a === "mg" && method === "POST") { const b = parse(event) || {}, raw = String(b.d || ""); if (!/^[0-9a-f]{32}$/.test(raw)) return reply(400, { error: "bad" }, origin);
     const now = Date.now(), ip = ipOf(event, hd), lim = await limit("mg:" + ip, now, 0, 120); if (lim.err) return reply(429, { error: "Слишком часто" }, origin);
     await q(`DECLARE $ip AS Utf8; DECLARE $ts AS Uint64; DECLARE $c AS Uint64; UPSERT INTO rl (ip, ts, cnt) VALUES ($ip, $ts, $c);`, { $ip: u8("mg:" + ip), $ts: u64(now), $c: u64(lim.cnt + 1) });
@@ -1516,6 +1710,7 @@ exports.handler = async (event, ctx) => {
     for (const x of await q(`SELECT pid, SUM(s) AS t, COUNT(*) AS n FROM rate GROUP BY pid;`)) { const g = o(x.pid); g.n = num(x.n); g.r = g.n ? Math.round(num(x.t) / g.n * 10) / 10 : 0 }
     for (const x of await q(`SELECT pid, day, COUNT(*) AS u FROM pv GROUP BY pid, day;`)) { const g = o(x.pid); g.v += num(x.u); if (x.day >= d7) g.v7 += num(x.u) }
     const v = { games: out }; gstatCache = { v, t: Date.now() + 60e3 }; return reply(200, v, origin) }
+  if(a==="engagement"&&method==="POST")return await engagement(parse(event)||{},ipOf(event,hd),String(hd["User-Agent"]||hd["user-agent"]||""),origin);
   if (a === "pv" && method === "POST") { const b = parse(event) || {}, raw = String(b.d || ""), pid = String(b.pid || "");
     if (!/^[0-9a-f]{32}$/.test(raw) || !/^[a-z0-9:_-]{1,40}$/i.test(pid)) return reply(400, { error: "bad" }, origin);
     const ua = String(hd["User-Agent"] || hd["user-agent"] || ""); if (!ua || /bot|crawl|spider|headless|preview|monitor|curl|python|wget/i.test(ua)) return reply(200, { ok: true }, origin);
@@ -1612,6 +1807,7 @@ exports.handler = async (event, ctx) => {
       await setPrio(id, p); await mlog(who, "сменил приоритет на «" + PRIO[p].replace(/^\S+ /, "") + "»", KINDS[r[0].kind] + ": " + (r[0].subj || id)); return reply(200, { ok: true }, origin) }
     if (op === "reply") { const id = clean(b.id, 120), text = clean(b.text, 1500), st = QST[b.st] ? String(b.st) : "work"; if (text.length < 2) return reply(400, { error: "Напишите ответ." }, origin);
       const r = await q(`DECLARE $id AS Utf8; SELECT kind, subj FROM inbox WHERE id=$id;`, { $id: TypedValues.utf8(id) }); if (!r[0] || !can(KPERM[r[0].kind])) return NO;
+      if(st==="ok"&&r[0].kind==="publish"){const warning=await publicationGate(id,me.role==="admin",b.reviewed);if(warning)return reply(409,{error:warning,review:me.role==="admin"&&warning.startsWith("Есть замечания")},origin)}
       if(st==="ok"&&r[0].kind==="publish"&&!await studioReviewOK(id))return reply(409,{error:"Сначала подтвердите права в разделе авторов."},origin);
       let by = me.name; if (can("team") && b.as) { const as = clean(b.as, 40), tm = (await q(`SELECT name FROM team;`)).map(x => x.name); if (as === "Дмитрий (админ)" || tm.includes(as)) by = as }
       const now = Date.now();
@@ -1676,6 +1872,29 @@ exports.handler = async (event, ctx) => {
       await mlog(who,id?"настроил вход через Google":"отключил вход через Google","");
       return reply(200,{ok:true,clientId:id,enabled:!!id},origin);
     }
+    if (op === "codeMail") {
+      if (me.role !== "admin") return NO;
+      if (b.get) {
+        const raw = await cfgGet("code_mail_enc");
+        if (!raw) return reply(200,{enabled:false},origin);
+        try {
+          const c = JSON.parse(smtpDec(raw));
+          codeTransport(c);
+          return reply(200,{enabled:true,from:c.from,provider:c.provider},origin);
+        } catch (_) { return reply(200,{enabled:false,needsReset:true},origin); }
+      }
+      if (b.reset === true) {
+        await cfgSet("code_mail_enc", "");
+        await mlog(who, "вернул прежний канал отправки кодов", "");
+        return reply(200,{ok:true},origin);
+      }
+      const c = { from: String(b.from||"").trim().toLowerCase(), provider:b.provider, secret:String(b.secret||"").trim() };
+      if (!salt || !(env("TG_BOT_TOKEN")||env("YK_SECRET"))) return reply(503,{error:"Сохранение почтовых настроек пока недоступно."},origin);
+      try { await codeTransport(c).verify() } catch (_) { return reply(400,{error:"Проверьте сервис, адрес @dsaproject.com и ключ. Настройки не изменены."},origin) }
+      await cfgSet("code_mail_enc", smtpEnc(JSON.stringify(c)));
+      await mlog(who, "обновил отправителя кодов DSAProject", "");
+      return reply(200,{ok:true},origin);
+    }
     if (op === "smtp") { if (me.role !== "admin") return NO;
       if (b.get) return reply(200, { on: !!(await smtpPass()), src: SMTP_PASS ? "github" : "panel", user: SMTP_USER }, origin);
       const pw = String(b.pass || "").replace(/\s+/g, ""); if (!/^[A-Za-z0-9]{8,64}$/.test(pw)) return reply(400, { error: "Вставьте пароль приложения Яндекса: 16 латинских букв без пробелов." }, origin);
@@ -1684,6 +1903,7 @@ exports.handler = async (event, ctx) => {
     if (op === "setpid") { const id = clean(b.id, 120), pid = String(b.pid || "").trim(); if (!can("q:publish")) return NO;
       if (!/^[a-z0-9:_-]{1,40}$/i.test(pid)) return reply(400, { error: "ID карточки: латиница, цифры, - и _" }, origin);
       const o = (await q(`DECLARE $id AS Utf8; SELECT uid,pid FROM own WHERE id=$id;`, { $id: u8(id) }))[0]; if (!o) return reply(404, { error: "У заявки нет аккаунта автора" }, origin);
+      {const warning=await publicationGate(id,me.role==="admin",b.reviewed);if(warning)return reply(409,{error:warning,review:me.role==="admin"&&warning.startsWith("Есть замечания")},origin)}
       try{await studioAttach(id,o,pid)}catch(e){if(e.authorStatus)return reply(e.authorStatus,{error:e.message},origin);throw e}
       await q(`DECLARE $id AS Utf8; DECLARE $p AS Utf8; UPDATE own SET pid=$p WHERE id=$id;`, { $id: u8(id), $p: u8(pid) });
       await tellAuthor(id, "Проект привязан к карточке каталога — статистика игроков теперь копится в кабинете и в боте (/my).");
@@ -1691,6 +1911,7 @@ exports.handler = async (event, ctx) => {
     if (op === "qset") { const id = clean(b.id, 120), st = String(b.st || ""), note = clean(b.note, 500); if (!QST[st]) return reply(400, { error: "Неверный статус" }, origin);
       const r = await q(`DECLARE $id AS Utf8; SELECT kind, subj FROM inbox WHERE id=$id;`, { $id: TypedValues.utf8(id) }); if (!r[0]) return reply(404, { error: "Заявка не найдена" }, origin);
       if (!can(KPERM[r[0].kind])) return NO;
+      if(st==="ok"&&r[0].kind==="publish"){const warning=await publicationGate(id,me.role==="admin",b.reviewed);if(warning)return reply(409,{error:warning,review:me.role==="admin"&&warning.startsWith("Есть замечания")},origin)}
       if(st==="ok"&&r[0].kind==="publish"&&!await studioReviewOK(id))return reply(409,{error:"Сначала подтвердите права в разделе авторов."},origin);
       await q(`DECLARE $id AS Utf8; DECLARE $st AS Utf8; DECLARE $w AS Utf8; DECLARE $n AS Utf8; UPDATE inbox SET st=$st, who=$w, note=$n WHERE id=$id;`, { $id: TypedValues.utf8(id), $st: TypedValues.utf8(st), $w: TypedValues.utf8(me.name), $n: TypedValues.utf8(note) });
       if (r[0].kind === "publish") await tellAuthor(id, "Статус заявки: <b>" + esc(QST[st]) + "</b>" + (note ? "\n" + esc(note) : ""));
@@ -1737,7 +1958,7 @@ exports.handler = async (event, ctx) => {
   }
   if (a === "buy" && method === "POST") {
     const b = parse(event); if (!b) return reply(400, { error: "Неверный запрос" }, origin);
-    const P = PRODUCTS[b.prod]; if (!Object.hasOwn(PRODUCTS,b.prod)||b.prod===VOICE||typeof b.prod!=="string"||!P) return reply(400, { error: "Нет такого товара" }, origin);
+    const P = PRODUCTS[b.prod]; if (!Object.hasOwn(PRODUCTS,b.prod)||[VOICE,DIARY].includes(b.prod)||typeof b.prod!=="string"||!P) return reply(400, { error: "Нет такого товара" }, origin);
     if (!YK_SECRET || !YK_SHOP) return reply(503, { error: "Оплата скоро заработает — ключи ещё настраиваются." }, origin);
     const now = Date.now(), ip = ipOf(event, hd);
     const lim = await limit("b:" + ip, now, 4000, 20); if (lim.err) return reply(429, { error: lim.err }, origin);
@@ -1756,13 +1977,13 @@ exports.handler = async (event, ctx) => {
   }
   if (a === "order" && method === "GET") {
     const id = String(qs.id || ""); if (!ORDER_ID.test(id)) return reply(400, { error: "Неверный номер заказа" }, origin);
-    const o = await syncOrder(id, await getOrder(id)); if (!o||o.prod===VOICE) return reply(404, { error: "Заказ не найден" }, origin);
+    const o = await syncOrder(id, await getOrder(id)); if (!o||[VOICE,DIARY].includes(o.prod)) return reply(404, { error: "Заказ не найден" }, origin);
     if (o.st === "succeeded" && !o.rc) { const r = await getRc(id); o.rc = r && r.rc }
     return reply(200, o.st === "succeeded" ? { st: o.st, prod: o.prod, lic: licOf(id, o.prod), receipt: rcUrl(o.rc) } : { st: o.st, prod: o.prod }, origin);
   }
   if (a === "lic" && method === "POST") {
     const b = parse(event) || {}, id = String(b.id || ""), prod = String(b.prod || ""), lic = String(b.lic || "");
-    const ok = ORDER_ID.test(id) && prod!==VOICE && !!PRODUCTS[prod] && lic.length === 32 && crypto.timingSafeEqual(Buffer.from(licOf(id, prod)), Buffer.from(lic.padEnd(32).slice(0, 32)));
+    const ok = ORDER_ID.test(id) && ![VOICE,DIARY].includes(prod) && !!PRODUCTS[prod] && lic.length === 32 && crypto.timingSafeEqual(Buffer.from(licOf(id, prod)), Buffer.from(lic.padEnd(32).slice(0, 32)));
     return reply(200, { ok }, origin);
   }
   return reply(404, { error: "Нет такого действия" }, origin);

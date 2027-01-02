@@ -176,3 +176,32 @@ test('Разные версии одного автора объединяют �
   a.review(root,'disputed');
   assert.ok(a.read(0).deals.every(d=>d.status==='blocked'));
 });
+
+test("Сверка распределения и полного возврата в изолированном контуре",async()=>{
+ const split=require("./split-sandbox.cjs");
+ const a=await setup();
+ const orig=a.work(0,"o");a.work(1,"v","Доработка","o");
+ const merchants=new Map([["u0","111"],["u1","222"]]);
+ a.act(1,{action:"propose",pid:"v",net:10000,parts:[{nick:"Artist0",pid:"o",percent:10}]});
+ const d=a.s.contracts[0],model=a.api.studioModel(a.s,users,jan);
+ assert.throws(()=>split.sale(model,a.s,d.id));
+ a.act(0,{action:"agree",id:d.id});
+ const order=split.sale(model,a.s,d.id);
+ assert.throws(()=>split.draft(order,new Map()));
+ const draft=split.draft(order,merchants);
+ assert.equal(draft.amount.value,"125.00");
+ const sum=(k)=>draft.transfers.reduce((n,t)=>n+Math.round(Number(t[k].value)*100),0);
+ assert.equal(sum("amount"),12500);assert.equal(sum("platform_fee_amount"),1250);
+ assert.equal(split.donation(model,"u1",10000).fee,0);
+ const after=a.api.studioModel(a.s,users,july);
+ const tip=split.donation(after,"u1",10000);
+ assert.deepEqual(tip.parts,[{uid:"u1",amount:9900}]);
+ assert.equal(split.draft(tip,merchants).transfers[0].platform_fee_amount.value,"1.00");
+ const receipt={providerId:"test-pay",order:"t1",draft};
+ const p={id:"test-pay",test:true,metadata:{order:"t1"},paid:true,status:"succeeded",...structuredClone(draft)};
+ p.transfers.forEach(x=>x.status="succeeded");
+ for(const bad of [{status:"canceled"},{test:false},{paid:false},{transfers:[]},{metadata:{order:"t2"}}])assert.throws(()=>split.reconcile(receipt,{...p,...bad}));
+ assert.equal(split.refundPlan(split.reconcile(receipt,p),draft).sources.length,2);
+ p.transfers[0].amount.value="1.00";assert.throws(()=>split.reconcile(receipt,p));
+ a.review(orig,"disputed");assert.throws(()=>split.sale(model,a.s,d.id));assert.throws(()=>split.donation(model,"u1",10000))
+});

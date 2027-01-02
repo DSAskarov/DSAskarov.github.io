@@ -3,7 +3,7 @@
 <meta name="description" content="Кабинет автора «ИИгры онлайн»: проекты, статусы и статистика игроков."><meta property="og:title" content="Личный кабинет — ИИгры онлайн"><meta property="og:description" content="Кабинет автора «ИИгры онлайн»: проекты, статусы и статистика игроков."><meta name="theme-color" content="#0B0A0E">
 <link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="icon" type="image/png" sizes="120x120" href="/favicon-120.png">
 <style>*{box-sizing:border-box}html,body{margin:0}[hidden]{display:none!important}</style><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-192.png"><link rel="canonical" href="https://dsaskarov.github.io/kabinet.html"><meta property="og:url" content="https://dsaskarov.github.io/kabinet.html"><meta property="og:type" content="website"><meta property="og:site_name" content="ИИгры онлайн"><meta property="og:locale" content="ru_RU"><meta name="robots" content="noindex,follow"></head><body>
-<link rel="stylesheet" href="./creators.css"><script src="./author-price.js"></script><script src="./creators.js"></script>
+<link rel="stylesheet" href="./creators.css"><script src="./author-price.js"></script><script src="./creators.js"></script><script src="./author-metrics.js"></script>
 <script>/* Вход авторов «ИИгр»: Telegram-бот, почта или телефон — без паролей. Ключ входа хранится только в этом браузере и действует 30 дней. */
 window.IIGRY_ACC=(function(){
   const API="https://functions.yandexcloud.net/d4enbk0c6huhltqsm5av",K="iigry-sess";
@@ -335,6 +335,8 @@ async function show(){const b=$("box"),run=++generation;
   b.append(el("p",w.tg?"Телефон привязывается в Telegram-боте кнопкой «Поделиться моим номером» — бесплатно, без SMS. Потом можно входить по номеру: код придёт в бот.":"Чтобы привязать телефон, сначала привяжите Telegram — номер подтверждает бот, бесплатно, без SMS.","muted"));if(w.tg)b.append(tl);
   // проекты
   b.append(el("h2","Мои проекты"));
+  const shelf=el("a","Моя полка на этом устройстве →","btn ghost sm");shelf.href="./#shelf";b.append(shelf);
+  window.DSAInsights?.(b);
   if(!j.projects.length){b.append(el("p","Пока нет проектов.","muted"))}
   j.projects.forEach(p=>{const c=el("div",null,"proj");c.append(el("h3",p.title));const t=el("div",null,"row");
     t.append(el("span",p.st||"на проверке","tag"+(/опубликован|принято/i.test(p.st)?" ok":/отклон/i.test(p.st)?" bad":"")));
@@ -355,7 +357,10 @@ async function show(){const b=$("box"),run=++generation;
   (async()=>{const claim=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.indexOf("iigry-lic-")===0){const v=JSON.parse(localStorage.getItem(k)||"null");if(v&&v.id)claim.push({id:v.id})}}}catch(_){}
     const r=await A.call("purch",{claim});pc.innerHTML="";const it=(r&&r.items)||[];
     if(r?.error){pc.append(el("p","Не удалось загрузить покупки. Обновите страницу.","muted"));return}if(!it.some(x=>x.prod==="voice-life")){const voiceLink=el("a","Дикторская озвучка · примеры и покупка","btn");voiceLink.href="/ozvuchka.html#pro";pc.append(voiceLink)}if(!it.length){pc.append(el("p","Покупок пока нет. Полные версии игр и приложений можно купить в каталоге — после входа они будут доступны на любом устройстве.","muted"));const a=el("a","Открыть каталог →","btn");a.href="./#catalog";pc.append(a);return}
-    it.forEach(x=>{if(x.prod==="voice-life"){
+    it.forEach(x=>{if(x.prod==="hronika-life"){
+      const card=el("div",null,"card"),link=el("a","Скачать APK и получить код","btn gold");
+      link.href="/hronika.html";card.append(el("b","Хроника дня · Android"),el("p","Обновления включены","muted"),link);pc.append(card);return
+    }if(x.prod==="voice-life"){
       const card=el("div",null,"card"),link=el("a","Открыть озвучку","btn gold");
       link.href="/ozvuchka.html#pro";card.append(el("b","Дикторская озвучка"),el("p","Доступ навсегда · без подписки","muted"),link);pc.append(card);return
     }try{localStorage.setItem("iigry-lic-"+x.prod,JSON.stringify({id:x.id,lic:x.lic,ts:Date.now()}))}catch(_){}
