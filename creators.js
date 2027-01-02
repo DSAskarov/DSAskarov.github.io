@@ -56,7 +56,10 @@ function personal(x){
 async function publicData(params){
  const c=new AbortController(),t=setTimeout(()=>c.abort(),12000);
  try{const r=await fetch(api+"&"+new URLSearchParams(params),{signal:c.signal,cache:"no-store"});
- if(!r.ok)throw Error();let j=await r.json();if(!Array.isArray(j.items))throw Error();return j.items}finally{clearTimeout(t)}
+ if(!r.ok)throw Error();let j=await r.json();if(!Array.isArray(j.items))throw Error();
+ window.DSAActivitySupported=j.engagement===true;
+ window.DSAActivityReady?.();
+ return j.items}finally{clearTimeout(t)}
 }
 window.DSAProfile=async(s,n,p)=>{
  const a=box();a.hidden=true;s.append(a);

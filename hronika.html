@@ -27,6 +27,8 @@ async function start(){
  const v=await (await request(host+'/version')).json();
  if(v.package!=='ru.dsaskarov.hronika'||!/^\d+\.\d+\.\d+$/.test(v.name))throw Error();
  document.querySelector('#ver').textContent='ANDROID 8+   /   '+v.name;
+ const state=await (await request(api+'ping')).json();
+ if(!state.ok||state.diary!==true)return offline();
  const p=await (await request(api+'hronika')).json();
  if(p.price!=='100.00'||p.prod!==product)throw Error();
  const token=session();
