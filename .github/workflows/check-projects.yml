@@ -7,10 +7,12 @@ permissions: { contents: read }
 concurrency: { group: check-projects, cancel-in-progress: false }
 jobs:
   check:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+        with: { persist-credentials: false }
       - name: Есть ли заявки
         id: q
         env: { TG: "${{ secrets.TG_BOT_TOKEN }}" }
