@@ -5,7 +5,7 @@
 <style>*{box-sizing:border-box}html,body{margin:0}[hidden]{display:none!important}</style><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-192.png"><title>прИИложения — каталог приложений для работы и творчества</title><meta name="description" content="Составьте меню для кафе, озвучьте текст или расшифруйте речь прямо в браузере. Попробуйте приложения, сравните цены или опубликуйте свой проект."><meta property="og:title" content="прИИложения — каталог приложений для работы и творчества"><meta property="og:description" content="Составьте меню для кафе, озвучьте текст или расшифруйте речь прямо в браузере. Попробуйте приложения, сравните цены или опубликуйте свой проект."><script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebSite", "name": "прИИложения", "url": "https://dsaskarov.github.io/", "inLanguage": "ru"}</script><meta property="og:image" content="https://dsaskarov.github.io/icon-512.png"><meta name="twitter:card" content="summary_large_image"><link rel="canonical" href="https://dsaskarov.github.io/"><meta property="og:url" content="https://dsaskarov.github.io/"><meta property="og:type" content="website"><meta property="og:site_name" content="прИИложения"><meta property="og:locale" content="ru_RU"><meta name="yandex-verification" content="905ea00c896dbea7"><script>(function(m,e,t,r,i,k,a){m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};m[i].l=1*new Date();k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a)})(window,document,"script","https://mc.yandex.ru/metrika/tag.js","ym");ym(114027004,"init",{clickmap:true,trackLinks:true,accurateTrackBounce:true,webvisor:true});</script></head><body><script src="/news-studio.js?v=1"></script>
 <link rel="stylesheet" href="./creators.css">
 <script src="./author-price.js"></script>
-<script src="./creators.js"></script>
+<link rel="stylesheet" href="./discover.css"><script src="./discover.js"></script><script src="./creators.js"></script><script src="./author-metrics.js" defer></script>
 <script>try{var l=localStorage.getItem("look2");if(!l||l==="dark")document.documentElement.setAttribute("data-look","dark")}catch(e){document.documentElement.setAttribute("data-look","dark")}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;800;900&family=Caveat:wght@600;700&family=Golos+Text:wght@400;500;600;700&display=swap">
@@ -465,6 +465,7 @@ html.tilt .card:hover{transform:perspective(900px) rotateX(var(--rx,0deg)) rotat
   <nav aria-label="Меню">
     <a href="#home">Главная</a>
     <a href="#catalog">Каталог</a>
+    <a href="#shelf" data-ds-link>Моя полка</a>
     <a href="#news">Новости</a>
     <a href="#talk">Обсуждения</a>
     <a href="#authors">Авторам</a>
@@ -503,7 +504,8 @@ html.tilt .card:hover{transform:perspective(900px) rotateX(var(--rx,0deg)) rotat
     <span class="eyebrow nocopy">Каталог авторских программ</span>
     <h1 class="goldtext nocopy" id="heroTitle">пр<i class="ii">ИИ</i>ложения для работы и творчества</h1>
     <p class="lead lit" id="heroSub">Соберите меню для кафе, озвучьте текст или превратите речь в заметку. Откройте приложение прямо в браузере.</p>
-    <div class="cta"><a class="btn" href="#catalog">Все приложения</a><a class="btn ghost" href="kak-opublikovat.html">Опубликовать приложение</a></div>
+    <div class="cta"><a class="btn" href="#catalog">Все приложения</a><a class="btn ghost" href="kak-opublikovat.html">Опубликовать приложение</a><button type="button" class="btn ghost" id="dsInstall" aria-controls="dsInstallHelp" aria-expanded="false">Установить на устройство</button></div>
+    <p id="dsInstallHelp" class="hint" hidden>Если доступна установка, откройте меню браузера и выберите «Установить приложение» или «На главный экран». На iPhone и iPad в Safari откройте «Поделиться» → «На экран Домой».</p>
   </div>
   <section class="block">
     <div class="headrow"><div><h2 class="goldtext">Попробуйте в браузере</h2><p class="hint">Выберите приложение, чтобы посмотреть описание и запустить его.</p></div></div>
@@ -575,10 +577,20 @@ html.tilt .card:hover{transform:perspective(900px) rotateX(var(--rx,0deg)) rotat
   </section>
 </div>
 
+<div data-view="shelf" id="shelf" hidden>
+  <section class="block ym-hide-content" aria-labelledby="dsHeading">
+    <div class="headrow"><h2 class="goldtext" id="dsHeading">Моя полка</h2><a href="#catalog" class="btn ghost sm">В каталог</a></div>
+    <p id="dsStatus" class="ds-note">Для полки нужен JavaScript. Если раздел не загрузился, обновите страницу.</p>
+    <div id="dsTabs" role="group" aria-label="Разделы полки"></div>
+    <div id="dsList"></div>
+    <button class="ds-button" id="dsReset" type="button">Очистить полку</button>
+  </section>
+</div>
 <div data-view="catalog" id="catalog" hidden>
   <section class="block" style="padding-top:44px">
     <div class="cathead"><h2 class="goldtext" id="catTitle">Приложения</h2><a class="btn gold mkgame" id="catAction" href="kak-opublikovat.html">Опубликовать проект</a></div>
-    <p class="lead lit" style="margin-bottom:18px">Выберите раздел, цену и способ запуска.</p>
+    <p class="lead lit" style="margin-bottom:18px">Выберите раздел, цену и способ запуска. <a class="ds-link" href="#shelf" data-ds-link>Моя полка</a></p>
+    <a href="tver.html" class="ds-tver"><b>Тверь 3D · Локальный просмотр</b><span>Открыть свою модель в браузере</span><strong>Бесплатно ›</strong></a>
     <a href="/hronika.html" style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;padding:18px;border:1px solid #8099ae66;border-radius:16px;margin-bottom:18px;color:inherit;text-decoration:none"><b>Хроника дня · Android 8+</b><span>Личный дневник с поиском и сводкой дня</span><strong>100 ₽ один раз ›</strong></a>
     <div class="panel">
       <div class="tabs" role="tablist" id="tabs"></div>
@@ -736,6 +748,8 @@ html.tilt .card:hover{transform:perspective(900px) rotateX(var(--rx,0deg)) rotat
     <h2 class="goldtext">Согласие на обработку персональных данных</h2>
     <p class="draftnote">Черновик. Перед запуском текст проверит юрист.</p>
     <p>Регистрируясь на сайте «ИИгры онлайн», я свободно, своей волей и в своём интересе даю согласие Тер-Матевосову Дмитрию Сергеевичу (самозанятый), ИНН 695207648961, почта dsaskarov.dmitry@gmail.com, askarov.dmitry@yandex.ru (далее — Оператор) на обработку моих персональных данных на следующих условиях.</p>
+    <h3>Моя полка на устройстве</h3>
+    <p>Избранное, подписки по никам и последние 30 открытых карточек хранятся в этом браузере без привязки к аккаунту. На общем устройстве они видны и другим пользователям. В разделе <a href="#shelf">«Моя полка»</a> можно приостановить историю или удалить все данные полки.</p>
     <h3>Какие данные</h3>
     <ol><li>Адрес электронной почты, имя или ник.</li>
     <li>Для авторов, получающих выплаты: ФИО, ИНН, статус (самозанятый или ИП), реквизиты для выплат.</li>
@@ -1115,7 +1129,7 @@ const st={cat:"app",price:"any",fmt:"any",remix:false,q:"",sort:"def"};
 const DEF_TITLE=$("heroTitle").innerHTML,DEF_SUB=$("heroSub").textContent;
 
 /* Вкладки-страницы */
-const VIEWS=["home","catalog","news","talk","authors","charity","terms","privacy","claims","roadmap","finance","me"];
+const VIEWS=["home","catalog","shelf","news","talk","authors","charity","terms","privacy","claims","roadmap","finance","me"];
 const categoryRoutes={app:"catalog",all:"all",game:"games",mod:"mods",server:"servers"};
 function route(){if(/^#me\b/.test(location.hash)){location.replace("kabinet.html");return}
   const h0=location.hash.slice(1)||"home",category=Object.keys(categoryRoutes).find(k=>categoryRoutes[k]===h0),h=category?"catalog":/^news\//.test(h0)?"news":h0;
@@ -1188,7 +1202,7 @@ async function loadMyP(){let t="";try{t=localStorage.getItem("iigry-sess")||""}c
 const gslug=g=>(/games\/([\w-]+)\.html/.exec(g.demoUrl||"")||[])[1]||"";
 async function dlCheck(a){const t=a.textContent,url=a.href;a.textContent="🛡 Проверяем на вирусы…";a.style.pointerEvents="none";
   try{const r=await fetch("https://functions.yandexcloud.net/d4enbk0c6huhltqsm5av?a=dlcheck",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url,pid:a.dataset.dl,author:a.dataset.author})}),j=await r.json().catch(()=>({}));
-    if(j.ok){window.open(url,"_blank","noopener");if(j.note)toast(j.note)}else toast(j.error||"Скачивание заблокировано: файл не прошёл проверку на вирусы. Мы уже разбираемся.")}catch(_){toast("Не удалось проверить файл — попробуйте через минуту.")}
+    if(j.ok){window.DSAFileOpen?.(a.dataset.dl);window.open(url,"_blank","noopener");if(j.note)toast(j.note)}else toast(j.error||"Скачивание заблокировано: файл не прошёл проверку на вирусы. Мы уже разбираемся.")}catch(_){toast("Не удалось проверить файл — попробуйте через минуту.")}
   a.textContent=t;a.style.pointerEvents=""}
 const APPDL="https://github.com/DSAskarov/DSAskarov.github.io/releases/download/apps/",APPS=new Set(["pulsar","zhezl","s-nulya","kontinenty","lovi-bagi","kot-na-orbite","ferma-slov","origami"]);
 const appBtns=g=>{const s=gslug(g);return APPS.has(s)?`<div class="appdl"><span class="hint">Скачать игру:</span><a class="btn ghost sm" href="${APPDL+s}.apk" rel="noopener">📲 Android (APK)</a><a class="btn ghost sm" href="${APPDL+s}-setup.exe" rel="noopener">💻 Windows</a></div>`:""};
@@ -1208,6 +1222,7 @@ function cardHtml(g){const par=byId[g.par],co=coOf(g);return `<button class="car
   ${g.c==="app"&&g.d?`<p class="app-summary">${esc(g.d)}</p>`:""}${statLine(g.id)}<div class="row"><span class="price ${g.soon?'soon':g.p?'':'free'}">${priceLabel(g)}</span><span class="genre">${hl(ONE[g.c]||"")} · ${gl(g)}</span></div></div></button>`}
 let requestedProject=new URLSearchParams(location.search).get("project");
 function setData(list){G=list.filter(g=>g&&g.id).map(g=>Object.assign({},g,{p:NUM(g.p),cv:Math.floor(NUM(g.cv))%24,order:Number(g.order)||0})).sort((a,b)=>(a.order??0)-(b.order??0));byId=Object.fromEntries(G.map(g=>[g.id,g]));render();if(typeof renderMe==="function")renderMe();if($("admin").open)renderAdmin();
+  window.DSADiscovery?.catalog(G,openGame);
   if(requestedProject&&Object.prototype.hasOwnProperty.call(byId,requestedProject)){
     const id=requestedProject;requestedProject=null;openGame(id)
   }
@@ -1295,7 +1310,10 @@ function tipBtn(x){
 const msgBtn=n=>`<button class="btn ghost sm" data-msg="${esc(n)}">Написать</button>`;
 const dlg=$("dlg"),body=$("dlgBody");
 function openGame(id){window.__gid=id;
-  const g=byId[id];if(!g)return;const ch=chainOf(g),co=coOf(g);
+  const g=byId[id];if(!g)return;
+  if(!window.DSACardView&&document.readyState==="loading")document.addEventListener("DOMContentLoaded",()=>window.DSACardView?.(g.id),{once:true});
+  else window.DSACardView?.(g.id);
+  const ch=chainOf(g),co=coOf(g);
   body.innerHTML=`${COV[g.id]?`<img class="dimg" src="${COV[g.id]}" alt="Обложка проекта «${esc(g.t)}»">`:""}<h2>${esc(g.t)}</h2><div class="author">${hl(ONE[g.c]||"")} · ${gl(g)} · ${priceLabel(g)}</div><p style="margin:0">${esc(g.d)}</p>${g.soon?"":rateHtml(g)}${appBtns(g)}
   ${g.soon?`<div class="links"><span class="hint">Автор: @${esc(g.a)}</span>${msgBtn(g.a)}</div>`:`<div><strong>Авторы</strong><ol class="chain">${ch.map((x,i)=>`<li><button class="whoa" data-go="${esc(x.id)}" ${x.id===g.id?'aria-current="true"':''}>@${esc(x.a)}</button><small>${i===0?'оригинал':'доработка '+i}${x.id===g.id?' · вы здесь':''}</small>${tipBtn(x)}${msgBtn(x.a)}<button class="x" data-rep="user|${esc(x.a)}" title="Пожаловаться на автора" aria-label="Пожаловаться на автора">⚑</button></li>`).join("")}</ol>${ch.length>1?'<p class="hint">Нажмите на автора, чтобы открыть его версию.</p>':''}</div>`}
   ${co.length?`<div class="links"><span class="hint">Соавторы:</span>${co.map(n=>`<span>@${esc(n)}</span>${msgBtn(n)}`).join("")}</div>`:''}
@@ -1303,6 +1321,13 @@ function openGame(id){window.__gid=id;
   ${g.demo&&!g.soon?qualityHtml():''}
   ${rightsOf(g)?`<p class="hint">✅ Разрешение правообладателя подтверждено: ${esc(rightsOf(g).c)} (${esc(rightsOf(g).d)}), ${new Date(rightsOf(g).ts).toLocaleDateString("ru-RU")}</p>`:""}<div class="actions">${g.demo?demoBtn(g):''}<button class="btn ghost" data-fav="${esc(g.id)}">${(ME.fav||[]).includes(g.id)?'★ В избранном':'☆ В избранное'}</button>${g.p&&!g.soon&&owned(g)?'<span class="btn ghost" style="cursor:default">✓ Куплено</span>':g.p&&!g.soon?(safe(g.buyUrl)?`<a class="btn gold" data-a="buy" href="${esc(safe(g.buyUrl))}" target="_blank" rel="noopener noreferrer">Купить за ${rub(g.p)}</a>`:`<button class="btn gold" data-a="buy"${prodOf(g)?` data-prod="${prodOf(g)}"`:""}>Купить за ${rub(g.p)}</button>`):''}${!g.p&&g.dl?dlBtn(g):''}${g.soon?'':'<button class="btn ghost" data-a="remix">Доработать</button>'}<button class="btn ghost" data-a="close">Закрыть</button><button class="btn ghost sm" data-rep="project|${esc(g.id)}">⚑ Пожаловаться</button></div>
   ${g.p&&!g.soon&&owned(g)?'<span class="btn ghost" style="cursor:default">✓ Куплено</span>':g.p&&!g.soon?(safe(g.buyUrl)?'<p class="hint">Оплата — на защищённой странице платёжного сервиса. Чек придёт на почту, ссылка на полную версию откроется сразу после оплаты. Сначала попробуйте демо.</p>':'<p class="hint">Сначала попробуйте демо — оно для этого и сделано.</p>'):''}`;
+  if(window.DSADiscovery){
+    DSADiscovery.seen(g.id);
+    const foot=document.createElement("div");foot.className="ds-actions";
+    DSADiscovery.trackAuthor(foot,g);
+    const link=document.createElement("a");link.href="#shelf";link.className="ds-link";link.textContent="Моя полка на этом устройстве";
+    foot.append(link);body.append(foot)
+  }
   const dh=document.createElement("div");body.append(dh);window.DSAProject?.(dh,g);
   const helpHost=document.createElement("div");helpHost.id="dsaHelpHost";body.append(helpHost);
   window.DSAHelp?.(helpHost,{pid:g.id,title:g.t,author:g.a,
@@ -1344,7 +1369,7 @@ const MSG={demo:"Здесь запустится демо. Пока запуск
 body.onclick=e=>{ {const rb=e.target.closest('[data-a="remix"]');if(rb){const id=window.__gid;dlg.close();openPub(id);return}}
   {const t=e.target.closest("[data-a],[data-demo],[data-msg]");if(t){const k=t.dataset.a||(t.hasAttribute("data-demo")?"demo":"msg");if(k!=="close")track("ev",k)}}
   const qb=e.target.closest("[data-q]");if(qb){Q=qb.dataset.q;store.set("q",Q);body.querySelectorAll("[data-q]").forEach(b=>b.setAttribute("aria-pressed",b===qb));const d=body.querySelector("[data-demo]");if(d)d.href=qUrl(d.dataset.base);return}
-  const fv=e.target.closest("[data-fav]");if(fv){toggleFav(fv.dataset.fav).then(()=>{if(dlg.open)openGame(fv.dataset.fav)});return}
+  const fv=e.target.closest("[data-fav]");if(fv){if(window.DSADiscovery){DSADiscovery.pin(fv.dataset.fav);return}toggleFav(fv.dataset.fav).then(()=>{if(dlg.open)openGame(fv.dataset.fav)});return}
   const go=e.target.closest("[data-go]");if(go){if(!go.getAttribute("aria-current"))openGame(go.dataset.go);return}
 
   const m=e.target.closest("[data-msg]");if(m){openChat(m.dataset.msg);return}
@@ -1980,7 +2005,7 @@ route();render();renderNews();renderTalk();setTimeout(()=>{const h=location.hash
  fetch("https://functions.yandexcloud.net/d4enbk0c6huhltqsm5av?a=u",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({op:"whoami",token:t})}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.named&&j.nick){localStorage.setItem("iigry-nick",j.nick);localStorage.setItem("iigry-nick-ts",String(Date.now()))}}).catch(()=>{})}catch(_){}})();
 /* Приложение: офлайн-режим и кнопка «Установить» (Android, Chrome, Яндекс Браузер) */
 (function(){try{if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js").catch(()=>{})}catch(_){}
- addEventListener("beforeinstallprompt",e=>{e.preventDefault();if(/IIgryApp/.test(navigator.userAgent))return;try{if(localStorage.getItem("iigry-pwa-no"))return}catch(_){}const b=document.createElement("div");b.id="iigry-pwa";
+ addEventListener("beforeinstallprompt",e=>{if(window.DSADiscovery)return;e.preventDefault();if(/IIgryApp/.test(navigator.userAgent))return;try{if(localStorage.getItem("iigry-pwa-no"))return}catch(_){}const b=document.createElement("div");b.id="iigry-pwa";
   b.style.cssText="position:fixed;left:12px;bottom:12px;z-index:2147482000;display:flex;gap:6px;align-items:center;background:#16141B;border:1px solid #E7BD52;border-radius:999px;padding:6px 6px 6px 14px;color:#F4F4F6;font:600 13px 'Golos Text',system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.4)";
   b.innerHTML='<span>📲 Установить прИИложения</span><button type="button" style="border:0;border-radius:999px;background:#E7BD52;color:#1A1306;font:700 13px inherit;padding:8px 12px;cursor:pointer">Установить</button><button type="button" aria-label="Скрыть" style="border:0;background:transparent;color:#B9B6C2;font-size:16px;cursor:pointer;padding:4px 8px">✕</button>';
   b.children[1].onclick=async()=>{b.remove();e.prompt();try{await e.userChoice}catch(_){}};b.children[2].onclick=()=>{b.remove();try{localStorage.setItem("iigry-pwa-no","1")}catch(_){}};document.body.append(b)})})();

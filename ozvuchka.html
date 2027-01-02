@@ -64,8 +64,17 @@ input[type=range]{padding:0;accent-color:#E7BD52;height:42px;border:0;background
 .oz .tools textarea{min-height:180px}.oz #accentHint{font-size:.86rem}
 .oz .toolrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .oz .toolrow .b{flex:1 1 auto}
-</style><div class="meta"><div class="row"><button class="b mini" id="import">Загрузить TXT</button><input id="txtFile" type="file" accept=".txt,.md,text/plain" hidden><button class="b mini" id="example">Пример</button></div><span id="stats"></span></div><textarea id="txt" translate="no" maxlength="20000" placeholder="Вставьте или напишите текст, который нужно озвучить…" aria-label="Текст для озвучки"></textarea>
+</style><div class="meta"><div class="row"><button class="b mini" id="import">Загрузить TXT</button><input id="txtFile" type="file" accept=".txt,.md,text/plain" hidden><button class="b mini" id="example">Пример</button></div><span id="stats"></span></div><textarea class="ym-hide-content" id="txt" translate="no" maxlength="20000" placeholder="Вставьте или напишите текст, который нужно озвучить…" aria-label="Текст для озвучки"></textarea>
     <div class="row"><label class="f"><span>Манера чтения</span><select id="mood"><option value="plain">Обычная</option><option value="calm">Спокойная</option><option value="lively">Бодрая</option><option value="story">Рассказ</option></select></label><button class="b" id="stress">Поставить ударение</button></div>
+<details id="ruAssist" hidden><summary>Проверить спорные ударения</summary>
+<div class="opts">
+<p class="mu">Выберите значение слова в каждой фразе. Знак появится в тексте. Помощник знает 19 слов с разными ударениями и пропускает уже отмеченные.</p>
+<div id="ruContext" class="ym-hide-content" style="overflow-wrap:anywhere;white-space:pre-wrap" translate="no"></div>
+<div class="toolrow" id="ruVariants" translate="no"></div>
+<label><input id="ruRemember" type="checkbox"> Ещё добавить в словарь для всех неотмеченных вхождений</label>
+<div class="toolrow"><button id="ruPrev" class="b mini" type="button">Назад</button><button id="ruNext" class="b mini" type="button">Пропустить</button><button id="ruUndo" class="b mini" type="button" disabled>Отменить выбор</button></div>
+<p class="mu" id="ruResult" aria-live="polite"></p>
+</div></details>
 <p class="mu" id="accentHint">Поддержка ударений зависит от голоса устройства. Манера чтения управляет темпом и паузами.</p>
 <div class="row">
       <label class="f"><span>Язык чтения</span><select id="readLang"></select></label><label class="f"><span>Голос устройства</span><select id="voice" translate="no"></select></label>
@@ -75,10 +84,12 @@ input[type=range]{padding:0;accent-color:#E7BD52;height:42px;border:0;background
     <details><summary>Произношение, паузы и громкость</summary><div class="opts">
 <div class="row"><label class="f"><span>Между предложениями</span><select id="gap"><option value="0">Без добавки</option><option value="180" selected>+ 0,18 с</option><option value="400">+ 0,4 с</option><option value="800">+ 0,8 с</option></select></label>
 <label class="f"><span>Громкость устройства</span><input id="volume" type="range" min="0" max="1" step=".05" value="1"></label></div>
-<label><input id="norm" type="checkbox" checked> Раскрывать русские сокращения и единицы измерения</label>
+<label><input id="norm" type="checkbox" checked> Читать по-русски даты, время, суммы, единицы измерения и сокращения</label>
 <label><input id="links" type="checkbox"> Пропускать ссылки</label>
-<label class="f wide"><span>Словарь произношения · одна замена в строке</span><textarea id="dict" maxlength="2000" translate="no" placeholder="DSA = Ди Эс Эй&#10;ИИ = искусственный интеллект"></textarea></label>
-<button class="b mini" id="preview">Проверить текст перед чтением</button><div id="sample" translate="no" hidden></div></div></details>
+<label class="f wide"><span>Словарь произношения · одна замена в строке</span><textarea class="ym-hide-content" id="dict" maxlength="2000" translate="no" placeholder="DSA = Ди Эс Эй&#10;ИИ = искусственный интеллект"></textarea></label>
+<div class="toolrow" id="dictStorage" hidden><button type="button" class="b mini" id="dictSave">Сохранить словарь в браузере</button><button type="button" class="b mini" id="dictDelete">Удалить сохранённую копию</button></div>
+<p class="mu" id="dictMsg" aria-live="polite">Сохраняйте словарь только на личном устройстве. После сохранения он будет доступен всем в этом браузере. Сам текст для чтения в словарь не попадает.</p>
+<button class="b mini" id="preview">Проверить текст перед чтением</button><div id="sample" class="ym-hide-content" translate="no" hidden></div></div></details>
 <p class="mu">Можно выделить отрывок для чтения. Скорость, высота и громкость действуют на голос устройства.</p><div class="prog" aria-hidden="true"><i id="bar"></i></div>
     <div class="row bigrow"><button class="b gold" id="play" type="button">▶ Читать бесплатно</button><button class="b" id="pause" type="button" disabled>Пауза</button><button class="b" id="stop" type="button" disabled>Стоп</button></div>
     <p class="st" id="s1" aria-live="polite"></p>
@@ -155,6 +166,7 @@ input[type=range]{padding:0;accent-color:#E7BD52;height:42px;border:0;background
 <p class="mu">Используется переводчик браузера. Может потребоваться загрузка языковой пары.</p>
 <button class="b" id="translate">Перевести текст или выделение</button><p class="st" id="trStatus" role="status"></p><div id="translation" hidden><textarea translate="no" id="translated" aria-label="Перевод"></textarea><div class="row"><button class="b" id="trRead">В озвучку</button><button class="b" id="trSave">Скачать TXT</button></div></div></div></details></div>
 <p class="mu">Проверьте имена и числа на слух. Скачайте результат до закрытия страницы. На слабых устройствах начните с короткой записи и модели Tiny.</p></section></main><script type="importmap">{"imports":{"onnxruntime-web":"https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/esm/ort.min.js"}}</script>
+<script src="./voice-ru.js"></script>
 <script>
 (()=>{
 "use strict";
@@ -180,7 +192,7 @@ for(let n of [1,2]){$("t"+n).onclick=()=>tab(n);$("t"+n).onkeydown=e=>{if(["Arro
 function replaceText(t){
  if(t.length>20000){alert("Не более 20 000 знаков. Выберите более короткий отрывок.");return false}
  if(txt.value.trim()&&t!==txt.value&&!confirm("Заменить текст для чтения?"))return false;
- stopReading();txt.value=t;stats();return true
+ stopReading();txt.value=t;stats();ruRefresh();return true
 }
 $("example").onclick=()=>replaceText(demo);
 $("import").onclick=()=>$("txtFile").click();
@@ -199,6 +211,7 @@ function fill(){
  if(voices.some(x=>x.voiceURI===old))v.value=old;
 }
 $("readLang").onchange=fill;fill();if(S)S.onvoiceschanged=fill;else{$("play").disabled=true;say("s1","Чтение устройством недоступно. Ниже можно послушать готовые примеры.")}
+let ruRefresh=()=>{};
 const escapeRE=s=>s.replace(/[.*+?^\x24{}()|[\]\\]/g,"\\$&");
 function prepare(ru){
  let t=txt.value.slice(txt.selectionStart,txt.selectionEnd).trim()||txt.value.trim();
@@ -206,10 +219,12 @@ function prepare(ru){
  const pairs=$("dict").value.split("\n").map(l=>l.split("=").map(v=>v.trim())).filter(a=>a.length===2&&a[0]&&a[1]).sort((a,b)=>b[0].length-a[0].length);
  for(const [a,b] of pairs.slice(0,60)){
   if(t.length*b.length>2000000)throw Error("Сократите замену в словаре.");
-  t=t.replace(new RegExp("(?<![\\p{L}\\d])"+escapeRE(a)+"(?![\\p{L}\\d])","giu"),()=>b);
+  t=t.replace(new RegExp("(?<![\\p{L}\\p{M}\\d])"+escapeRE(a)+"(?![\\p{L}\\p{M}\\d])","giu"),()=>b);
   if(t.length>60000)throw Error("Слишком длинный текст после замен.");
  }
  if(ru&&$("norm").checked){
+  if(window.DSARussianSpeech)t=DSARussianSpeech.normalize(t);
+  else{
   t=t.replace(/(?<![\p{L}\d])(\d{1,3}(?:[ \u00a0\u202f]\d{3})+)(?=\s*(?:₽|%|руб|км|кг|мин)(?!\p{L}))/giu,m=>m.replace(/\s/g,""))
      .replace(/(?<![\p{L}\d])т\.\s*е\./giu,"то есть")
      .replace(/(?<!\p{L})и\s+т\.\s*д\./giu,"и так далее")
@@ -218,6 +233,8 @@ function prepare(ru){
   t=t.replace(/(?<!\p{L})т\.\s*е\./giu,"то есть").replace(/(?<!\p{L})т\.\s*д\./giu,"так далее").replace(/(?<!\p{L})т\.\s*к\./giu,"так как").replace(/(?<!\p{L})т\.\s*п\./giu,"тому подобное");
   const units={"₽":["рубль","рубля","рублей"],"руб":["рубль","рубля","рублей"],"%":["процент","процента","процентов"],"км":["километр","километра","километров"],"кг":["килограмм","килограмма","килограммов"],"мин":["минута","минуты","минут"]};
   t=t.replace(/(?<![\d.,])(\d+)[ \u00a0]*(₽|%|руб|км|кг|мин)(?!\p{L})/giu,(_,v,u)=>{const n=Number(v)%100,k=n%10;return v+" "+units[u.toLowerCase()][n>=11&&n<=14?2:k===1?0:k>=2&&k<=4?1:2]});
+  }
+  if(t.length>60000)throw Error("После раскрытия чисел получилось больше 60 000 знаков. Выделите часть текста.");
  }
  if(!t.trim())throw Error("Введите текст или загрузите TXT.");
  return t.replace(/[ \t]+/g," ").trim()
@@ -277,8 +294,76 @@ $("stress").onclick=()=>{
  const left=t.slice(l,b).replace(/\u0301/g,""),ins=t[b]==="\u0301"?"":"\u0301";
  txt.setRangeText(left+ins+t.slice(b,r).replace(/\u0301/g,""),l,r,"end");
  txt.focus();txt.setSelectionRange(l+left.length+ins.length,l+left.length+ins.length);remember();stats();
- say("accentHint",ins?"Ударение добавлено в текст. Повторное нажатие снимает знак.":"Ударение снято.")
+ ruRefresh();say("accentHint",ins?"Ударение добавлено в текст. Повторное нажатие снимает знак.":"Ударение снято.")
 };
+if(window.DSARussianSpeech){
+ const d=$("dict"),pane=$("ruAssist"),variants=$("ruVariants"),context=$("ruContext"),storageKey="dsa-voice-words-v1";
+ let idx=0,last=null;
+ const result=v=>say("ruResult",v);
+ const draw=()=>{
+  pane.hidden=$("readLang").value!=="ru-RU";
+  context.replaceChildren();variants.replaceChildren();
+  if(pane.hidden||!pane.open)return;
+  const text=txt.value,rows=DSARussianSpeech.choices(text),total=rows.length;
+  idx=Math.max(0,Math.min(idx,total-1));
+  $("ruNext").disabled=total<2;$("ruPrev").disabled=total<2;$("ruUndo").disabled=!last;
+  if(!total){context.textContent=text.trim()?"Неотмеченных слов из списка нет.":"Введите текст, например «Открой замок».";
+   return}
+  const item=rows[idx],l=item.at,r=l+item.word.length;
+  const mark=document.createElement("mark");mark.textContent=item.word;
+  context.append((idx+1)+" / "+total+" · "+(l>58?"…":"")+text.slice(Math.max(0,l-58),l),mark,text.slice(r,r+58)+(r+58<text.length?"…":""));
+  item.options.forEach(([word,meaning],choice)=>{
+   const b=document.createElement("button");b.type="button";b.className="b mini";b.textContent=word+" · "+meaning;
+   b.onclick=()=>{
+    if(txt.value!==text){ruRefresh();return}
+    if(text.length>=txt.maxLength){result("Нет места для знака. Сократите текст.");return}
+    const rememberWord=$("ruRemember").checked,old=d.value;
+    if(rememberWord){
+     const filtered=old.split("\n").filter(l=>l.trim()&&l.split("=")[0].trim().toLowerCase()!==item.key);
+     const updated=[item.key+" = "+word,...filtered].join("\n");
+     if(updated.length>d.maxLength||filtered.length>=60){result("Освободите место в словаре или снимите галочку.");return}
+     d.value=updated
+    }
+    const next=DSARussianSpeech.choose(text,item,choice);
+    last={text,old,idx};stopReading();txt.value=next;txt.setSelectionRange(l+item.word.length+1,l+item.word.length+1);
+    remember();stats();$("ruRemember").checked=false;draw();
+    result(rememberWord?"Добавлено в словарь. Для следующего сеанса сохраните его в разделе произношения.":"Ударение добавлено только в выбранном месте.");
+   };
+   variants.append(b)
+  })
+ };
+ ruRefresh=()=>{idx=0;last=null;result("");draw()};
+ pane.addEventListener("toggle",draw);
+ $("ruNext").onclick=()=>{const n=DSARussianSpeech.choices(txt.value).length;idx=(idx+1)%(n||1);result("");draw()};
+ $("ruPrev").onclick=()=>{const n=DSARussianSpeech.choices(txt.value).length;idx=(idx+n-1)%(n||1);result("");draw()};
+ $("ruUndo").onclick=()=>{
+  if(!last)return;
+  stopReading();txt.value=last.text;d.value=last.old;idx=last.idx;last=null;remember();stats();draw();result("Выбор отменён в тексте и текущем словаре.")
+ };
+ $("readLang").addEventListener("change",()=>{ruRefresh();$("sample").hidden=true});
+ for(const id of ["dict","links","norm"])$(id).addEventListener("input",()=>{$("sample").hidden=true});
+ txt.addEventListener("input",ruRefresh);d.addEventListener("input",ruRefresh);
+ $("dictStorage").hidden=false;
+ try{
+  const saved=localStorage.getItem(storageKey);
+  if(saved&&saved.length<=d.maxLength&&!d.value){d.value=saved;say("dictMsg","Загружен словарь этого браузера. Изменения сохраняются только кнопкой.")}
+ }catch{}
+ $("dictSave").onclick=()=>{
+  if(!d.value.trim()){say("dictMsg","Словарь пуст.");return}
+  try{
+   const previous=localStorage.getItem(storageKey);
+   if(previous&&previous!==d.value&&!confirm("Заменить сохранённый словарь в этом браузере?"))return;
+   localStorage.setItem(storageKey,d.value);say("dictMsg","Словарь сохранён на устройстве. В этом браузере его увидят все.")
+  }catch{say("dictMsg","Браузер запрещает сохранять словарь. Он работает до закрытия страницы.")}
+ };
+ $("dictDelete").onclick=()=>{
+  try{
+   if(localStorage.getItem(storageKey)&&!confirm("Удалить сохранённый словарь? В текущем поле текст останется."))return;
+   localStorage.removeItem(storageKey);say("dictMsg","Локальная копия удалена. Текущий словарь работает до закрытия страницы.")
+  }catch{say("dictMsg","Хранилище браузера недоступно.")}
+ };
+ ruRefresh()
+}
 let ort,phon,config,model,modelId,output;
 async function engine(v,profile){
  if(model&&modelId===v)return;
@@ -522,7 +607,7 @@ $("brief").onclick=()=>{if(!out.value.trim()){say("words","Сначала доб
 $("saveNotes").onclick=()=>save($("notes").value,"txt");
 function readAs(t,lang){
  if(!t.trim()||!replaceText(t))return;
- $("readLang").value=lang;fill();
+ $("readLang").value=lang;fill();ruRefresh();
  tab(1);txt.focus();txt.scrollIntoView({block:"center"})
 }
 let resultLang="";

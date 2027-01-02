@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Тверь 3D · Локальный просмотр GLB</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;max-width:1180px;padding:22px clamp(15px,4vw,48px) 48px;background:#0e1016;color:#edf0f3;font:16px/1.5 system-ui,sans-serif}
+nav,header,.row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+a{color:#f3cf75;text-underline-offset:4px}nav{border-bottom:1px solid #ffffff25;padding-bottom:16px}
+small,.eyebrow{font:700 .76rem/1.4 system-ui;letter-spacing:.1em;color:#e8c773}
+h1{font-size:clamp(36px,6.6vw,72px);letter-spacing:-.05em;line-height:1;margin:7px 0 16px}
+h1 span{color:#e8c773}header{margin:24px 0 14px}p{margin:6px 0;color:#c5c9d2;max-width:75ch}strong{font-weight:650}
+button{color:inherit;background:#282c37;border:1px solid #ffffff26;border-radius:11px;font:600 15px/1.35 system-ui;cursor:pointer;min-height:44px;padding:10px 15px}
+button:hover{background:#404655}button:focus-visible,canvas:focus-visible{outline:3px solid #ffca50;outline-offset:3px}
+#download{background:#f1ce77;color:#1c1c23}
+.stage{position:relative;background:radial-gradient(ellipse at center,#40535d,#172630 75%);border:1px solid #ffffff24;border-radius:21px;overflow:hidden}
+canvas{display:block;width:100%;height:clamp(300px,54vw,536px);touch-action:none;cursor:grab}canvas:active{cursor:grabbing}canvas:focus-visible{outline-offset:-5px}
+#status{font-size:.92em;overflow-wrap:anywhere;min-height:26px;margin:9px 0}
+#status.bad{color:#ffb6b2}.row{justify-content:flex-start;gap:8px}.labels{padding:10px 15px;background:#0a0c12a3;font-size:.94rem}
+details{margin-top:22px;border-top:1px solid #ffffff25;padding:16px 0}summary{cursor:pointer}details p{line-height:1.6}
+@media(max-width:600px){header{margin-top:18px}.row button{flex:auto}#download{width:100%}.labels{font-size:.85rem}}
+</style></head>
+<body>
+<nav><a href="/#catalog">← прИИложения</a><small>БЕТА · БЕСПЛАТНО</small></nav>
+<header><div><div class="eyebrow">МАКЕТ КВАРТАЛА</div><h1>Тверь <span>3D</span></h1>
+<p>Благоева × Украинский переулок</p><p>Условная схема для проверки просмотра. Полная карта города ещё готовится.</p></div>
+<button id="download">Скачать демо · GLB</button></header>
+<div class="stage">
+<canvas id="scene" tabindex="0" aria-label="Объёмный макет. Стрелки поворачивают камеру, плюс и минус меняют масштаб."></canvas>
+<div class="labels">Перетаскивайте мышью или пальцем. Для масштаба используйте колесо или два пальца.</div>
+</div>
+<p role="status" id="status"></p>
+<div class="row"><button id="open">Открыть свой GLB</button><input id="file" type="file" accept=".glb" hidden>
+<button id="left" aria-label="Повернуть влево">↶</button><button id="right" aria-label="Повернуть вправо">↷</button>
+<button id="less" aria-label="Отдалить">−</button><button id="more" aria-label="Приблизить">+</button>
+<button id="reset">Сбросить вид</button><button id="demo">Вернуть демо</button></div>
+<details open><summary>Как открыть свой макет</summary>
+<p>Выберите GLB 2.0 до 24 МиБ. Файл остаётся на устройстве. Страница читает геометрию и цвета, без текстур, анимации, сжатия и внешних ресурсов. Для больших сцен экспортируйте отдельный фрагмент до 40 000 треугольников. На слабом телефоне лучше начать с демо.</p>
+<p>Скачивается только демонстрационный перекрёсток. Расположение домов, размеры и озеленение вымышлены.</p></details>
+<footer><p><a href="https://boosty.to/dsaskarov" target="_blank" rel="noopener noreferrer">Поддержать DSAskarov ↗</a> · Поддержка добровольная. Демо доступно бесплатно.</p></footer>
+<script>
+"use strict";
+const $=id=>document.getElementById(id),canvas=$("scene"),ctx=canvas.getContext("2d"),statusLine=$("status");
+function example(){
+ const layers=new Map();
+ function tri(c,a,b,d){
+  if(!layers.has(c))layers.set(c,[]);
+  layers.get(c).push(...a,...b,...d)
+ }
+ function block(x,y,z,w,h,d,c,roof=0){
+  const pos=(i,j,k)=>[x+i*w/2,y+j*h,z+k*d/2];
+  const p=[pos(-1,0,-1),pos(1,0,-1),pos(1,0,1),pos(-1,0,1),pos(-1,1,-1),pos(1,1,-1),pos(1,1,1),pos(-1,1,1)];
+  const walls=[[0,4,5,1],[1,5,6,2],[2,6,7,3],[3,7,4,0]];
+  if(!roof)walls.push([7,6,5,4]);
+  walls.push([0,1,2,3]);
+  for(const [a,b,f,e] of walls){
+   tri(c,p[a],p[b],p[f]);tri(c,p[a],p[f],p[e])
+  }
+  if(roof){
+   const t=[x,y+h+roof,z];
+   for(let i=4;i<8;i++)tri("b85f49",p[i],t,p[i===7?4:i+1])
+  }
+ }
+ // Small tiles keep a software painter usable on phones.
+ for(let i=-6;i<=6;i++)for(let j=-5;j<=5;j++){
+  const road=!i||!j;
+  const tile=road?"526372":"85ae88",x=i*8,z=j*8;
+  const a=[x-4,0,z-4],b=[x+4,0,z-4],c=[x+4,0,z+4],d=[x-4,0,z+4];
+  tri(tile,a,d,c);tri(tile,a,c,b);
+  if(Math.abs(i)===6||Math.abs(j)===5)for(const [l,r,edge] of [[a,b,j===-5],[b,c,i===6],[c,d,j===5],[d,a,i===-6]]){
+   if(edge){
+    const u=[l[0],-2,l[2]],v=[r[0],-2,r[2]];
+    tri(tile,u,l,r);tri(tile,u,r,v)
+   }
+  }
+  if(!road){
+   if(Math.abs(i)===1)block(Math.sign(i)*5,0,j*8,2,.22,8,"d6d3bf");
+   if(Math.abs(j)===1)block(i*8,0,Math.sign(j)*5,8,.22,2,"d6d3bf")
+  }
+ }
+ for(let i=-5;i<=5;i++)if(i){block(i*8,0,0,3,.12,.19,"ffdfa0");if(Math.abs(i)<5)block(0,0,i*8,.19,.12,3,"ffdfa0")}
+ for(let i=-2;i<=2;i++){block(i*1.35,0,7,.7,.14,2,"fef7da");block(-7,0,i*1.35,2,.14,.7,"fef7da")}
+ for(let a of [-1,1])for(let b of [-1,1]){
+  const h=a===b?8:12;
+  block(a*22,0,b*18,17,h,12,a<0?"f1cd8d":"e5d7c3",3);
+  block(a*42,0,b*26,11,h+3,22,"b5cbcb",2.5);
+  block(a*16,0,b*35,14,6,9,"e6b492",3);
+  for(let i=0;i<5;i++){
+   let x=a*(12+i*6),z=b*(8+(i%2));
+   block(x,0,z,.68,2,.68,"775445");block(x,2,z,2.7,3+(i%2),2.7,i%2?"2b7551":"3b8c62")
+  }
+ }
+ // Uncompressed, self-contained GLB with one primitive per colour.
+ const doc={asset:{version:"2.0",generator:"DSAProject"},scene:0,scenes:[{nodes:[0]}],nodes:[{mesh:0}],meshes:[{primitives:[]}],materials:[],bufferViews:[],buffers:[],accessors:[]};
+ let offset=0,bytes=[];
+ for(const [hex,xyz] of layers){
+  const i=doc.materials.length;
+  doc.materials.push({pbrMetallicRoughness:{baseColorFactor:[...hex.match(/../g).map(s=>(parseInt(s,16)/255)**2.2),1],metallicFactor:0,roughnessFactor:1}});
+  doc.bufferViews.push({buffer:0,byteOffset:offset,byteLength:xyz.length*4,target:34962});
+  const min=[Infinity,Infinity,Infinity],max=min.map(x=>-x);
+  xyz.forEach((v,j)=>{min[j%3]=Math.min(v,min[j%3]);max[j%3]=Math.max(v,max[j%3])});
+  doc.accessors.push({bufferView:i,componentType:5126,count:xyz.length/3,type:"VEC3",min,max});
+  doc.meshes[0].primitives.push({attributes:{POSITION:i},material:i,mode:4});
+  offset+=xyz.length*4;bytes.push(new Float32Array(xyz))
+ }
+ doc.buffers.push({byteLength:offset});
+ let json=JSON.stringify(doc),raw=new TextEncoder().encode(json.padEnd(Math.ceil(json.length/4)*4," "));
+ const out=new ArrayBuffer(28+raw.length+offset),view=new DataView(out);
+ [0x46546c67,2,out.byteLength,raw.length,0x4e4f534a].forEach((v,i)=>view.setUint32(i*4,v,true));
+ new Uint8Array(out,20).set(raw);view.setUint32(20+raw.length,offset,true);view.setUint32(24+raw.length,0x004e4942,true);
+ let at=28+raw.length;for(let part of bytes){new Uint8Array(out,at).set(new Uint8Array(part.buffer));at+=part.byteLength}
+ return out
+}
+
+function parse(buf){
+ const check=(v,msg="Неподдерживаемый или повреждённый GLB 2.0.")=>{if(!v)throw Error(msg)};
+ const d=new DataView(buf),u=i=>d.getUint32(i,true);
+ check(buf.byteLength>=28&&u(0)===0x46546c67&&u(4)===2&&u(8)===buf.byteLength&&u(16)===0x4e4f534a);
+ const n=u(12),start=28+n;check(n<=2e6&&n%4===0&&start<=buf.byteLength&&u(start-4)===0x004e4942&&u(start-8)+start===buf.byteLength);
+ const doc=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(new Uint8Array(buf,20,n)));
+ check(doc.asset?.version==="2.0"&&doc.buffers?.length===1&&!doc.buffers[0].uri&&!doc.extensionsRequired?.length,"Нужен обычный GLB 2.0 с геометрией внутри, без обязательных расширений.");
+ const int=x=>Number.isSafeInteger(x)&&x>=0;
+ const size=doc.buffers[0].byteLength;check(int(size)&&size<=u(start-8));
+ function access(id,vec){
+  const a=doc.accessors[id],b=doc.bufferViews[a.bufferView];
+  check(int(id)&&!a.sparse&&int(a.count)&&b.buffer===0&&!b.extensions);
+  const bytes=vec?12:({5121:1,5123:2,5125:4})[a.componentType];
+  check(vec?a.type==="VEC3"&&a.componentType===5126:a.type==="SCALAR"&&[1,2,4].includes(bytes));
+  const off=b.byteOffset??0,skip=a.byteOffset??0,step=b.byteStride??bytes;
+  check(int(off)&&int(skip)&&int(step)&&step>=bytes&&int(b.byteLength)&&off+b.byteLength<=size&&skip+step*(a.count-1)+bytes<=b.byteLength);
+  return {count:a.count,get:i=>{
+   check(int(i)&&i<a.count);
+   const p=start+off+skip+i*step;
+   return vec?[0,4,8].map(t=>d.getFloat32(p+t,true)):bytes===1?d.getUint8(p):bytes===2?d.getUint16(p,true):u(p)
+  }}
+ }
+ const faces=[],seen=new Set(),lo=[Infinity,Infinity,Infinity],hi=lo.map(x=>-x);
+ const nums=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(Number.isFinite);
+ function visit(id,parent,depth=0){
+  check(int(id)&&!seen.has(id)&&seen.size<10000&&depth<32);
+  seen.add(id);
+  const node=doc.nodes[id],t=node.translation??[0,0,0],s=node.scale??[1,1,1],q=node.rotation??[0,0,0,1];
+  check(nums(t,3)&&nums(s,3)&&nums(q,4));
+  const [a,b,c,w]=q;
+  let m=node.matrix??[(1-2*(b*b+c*c))*s[0],2*(a*b+c*w)*s[0],2*(a*c-b*w)*s[0],0,
+   2*(a*b-c*w)*s[1],(1-2*(a*a+c*c))*s[1],2*(b*c+a*w)*s[1],0,
+   2*(a*c+b*w)*s[2],2*(b*c-a*w)*s[2],(1-2*(a*a+b*b))*s[2],0,...t,1];
+  check(nums(m,16));
+  if(parent)m=m.map((_,i)=>[0,1,2,3].reduce((sum,k)=>sum+parent[k*4+i%4]*m[(i&~3)+k],0));
+  const point=([x,y,z])=>[0,1,2].map(j=>{
+   const v=x*m[j]+y*m[4+j]+z*m[8+j]+m[12+j];check(Number.isFinite(v)&&Math.abs(v)<1e10);
+   lo[j]=Math.min(lo[j],v);hi[j]=Math.max(hi[j],v);return v
+  });
+  if(node.mesh!==undefined){
+   check(int(node.mesh));for(let p of doc.meshes[node.mesh].primitives){
+    check((p.mode??4)===4&&!p.extensions?.KHR_draco_mesh_compression);
+    const pos=access(p.attributes.POSITION,true),idx=p.indices===undefined?null:access(p.indices,false),count=idx?idx.count:pos.count;
+    check(count>0&&count%3===0&&faces.length+count/3<=40000,"Нужна сетка из треугольников, до 40 000 граней.");
+    const col=doc.materials?.[p.material]?.pbrMetallicRoughness?.baseColorFactor??[.6,.69,.78,1];
+    check(nums(col,4)&&col.every(v=>v>=0&&v<=1));
+    for(let i=0;i<count;i+=3){
+     const vs=[0,1,2].map(k=>point(pos.get(idx?idx.get(i+k):i+k)));
+     const [a,b,c]=vs,v=b.map((x,j)=>x-a[j]),u=c.map((x,j)=>x-a[j]);
+     const x=v[1]*u[2]-v[2]*u[1],y=v[2]*u[0]-v[0]*u[2],z=v[0]*u[1]-v[1]*u[0];
+     let bright=.58+.42*Math.max(0,(.72*y-.44*x+.46*z)/(Math.hypot(x,y,z)||1));
+     faces.push({vs,color:"rgb("+col.slice(0,3).map(v=>Math.round(255*bright*v**(1/2.2))).join(",")+")"})
+    }
+   }
+  }
+  for(const child of node.children??[])visit(child,m,depth+1)
+ }
+ for(let id of doc.scenes[doc.scene??0].nodes)visit(id,null);
+ const span=Math.max(...hi.map((v,i)=>v-lo[i]));check(faces.length&&span>0);
+ for(const face of faces)for(const p of face.vs)for(let i=0;i<3;i++)p[i]=(p[i]-(lo[i]+hi[i])/2)/span;
+ return faces
+}
+const original=example(),demoFaces=parse(original);
+let faces=demoFaces,az,el,zoom,queued=false;
+function draw(){
+ if(queued)return;
+ queued=true;requestAnimationFrame(()=>{
+  queued=false;
+  const w=canvas.clientWidth,h=canvas.clientHeight,r=Math.min(devicePixelRatio,2);
+  if(canvas.width!==Math.round(w*r)||canvas.height!==Math.round(h*r)){canvas.width=Math.round(w*r);canvas.height=Math.round(h*r)}
+  ctx.setTransform(r,0,0,r,w*r/2,h*r/2);ctx.clearRect(-w/2,-h/2,w,h);
+  const scale=Math.min(w*.71,h*.93)*zoom,s=Math.sin(az),c=Math.cos(az),j=Math.sin(el),k=Math.cos(el);
+  for(const f of faces){
+   let depth=0;
+   f.points=f.vs.map(([x,y,z])=>{let v=c*z+s*x;depth+=v*k+y*j;return [(c*x-s*z)*scale,(j*v-k*y)*scale]});
+   f.depth=depth
+  }
+  faces.sort((a,b)=>a.depth-b.depth);
+  ctx.lineWidth=.55;
+  for(let f of faces){
+   if(faces===demoFaces&&el>0){
+    const [a,b,c]=f.points;if((b[0]-a[0])*(c[1]-a[1])-(c[0]-a[0])*(b[1]-a[1])>=0)continue
+   }
+   ctx.strokeStyle=ctx.fillStyle=f.color;ctx.beginPath();
+   ctx.moveTo(...f.points[0]);ctx.lineTo(...f.points[1]);ctx.lineTo(...f.points[2]);ctx.closePath();ctx.fill();ctx.stroke()
+  }
+ })
+}
+function note(msg,bad=false){statusLine.className=bad?"bad":"";statusLine.textContent=msg}
+function reset(){az=.55;el=.74;zoom=1;draw()}
+function change(x,y,z){az+=x;el=Math.max(-1.5,Math.min(1.56,el+y));zoom=Math.min(5,Math.max(.25,zoom*z));draw()}
+let seq=0;
+function demo(){seq++;faces=demoFaces;reset();note("Демо · "+faces.length+" треугольников · "+Math.ceil(original.byteLength/1024)+" КиБ")}
+$("demo").onclick=demo;$("reset").onclick=reset;$("open").onclick=()=>$("file").click();
+$("file").onchange=async e=>{
+ const f=e.target.files[0];e.target.value="";if(!f)return;
+ const key=++seq;
+ if(f.size>24*1024*1024||!f.name.toLowerCase().endsWith(".glb"))return note("Выберите .glb не больше 24 МиБ.",true);
+ try{
+  const data=await f.arrayBuffer();if(seq!==key)return;
+  faces=parse(data);reset();note("Ваш макет · "+faces.length+" треугольников · открыт локально")
+ }catch(e){note(e.constructor===Error?e.message:"Не удалось прочитать файл. Проверьте формат GLB 2.0.",true)}
+};
+$("download").onclick=()=>{
+ const link=document.createElement("a");link.download="Tver-demo.glb";link.href=URL.createObjectURL(new Blob([original],{type:"model/gltf-binary"}));link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+};
+const keys={ArrowLeft:[-.22,0,1],ArrowRight:[.22,0,1],ArrowUp:[0,.12,1],ArrowDown:[0,-.12,1],"+":[0,0,1.2],"-":[0,0,1/1.2]};
+for(let [id,key] of Object.entries({left:"ArrowLeft",right:"ArrowRight",more:"+",less:"-"}))$(id).onclick=()=>change(...keys[key]);
+canvas.onkeydown=e=>{if(Object.hasOwn(keys,e.key)){e.preventDefault();change(...keys[e.key])}};
+canvas.addEventListener("wheel",e=>{e.preventDefault();change(0,0,e.deltaY>0?.89:1.12)},{passive:false});
+let pointers=new Map();
+const distance=()=>{const [a,b]=pointers.values();return a&&b?Math.max(1,Math.hypot(a[0]-b[0],a[1]-b[1])):1};
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY])};
+canvas.onpointermove=e=>{
+ const p=pointers.get(e.pointerId);if(!p)return;
+ const d=distance();pointers.set(e.pointerId,[e.clientX,e.clientY]);
+ if(pointers.size===2)change(0,0,distance()/d);else change((e.clientX-p[0])*.009,(e.clientY-p[1])*.008,1)
+};
+canvas.onlostpointercapture=canvas.onpointerup=canvas.onpointercancel=e=>pointers.delete(e.pointerId);
+addEventListener("resize",draw);demo();
+</script></body></html>

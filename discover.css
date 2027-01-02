@@ -1,0 +1,26 @@
+.ds-actions,#dsTabs,.ds-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ds-actions{margin:12px 0}
+.ds-row{justify-content:space-between;border-top:1px solid var(--line);padding:10px 0}
+.ds-info{display:grid;min-width:0;gap:2px;flex:1 1 152px;overflow-wrap:anywhere}
+.ds-note,.ds-sub{font-size:.92rem;line-height:1.55;color:var(--muted)}
+.ds-note{margin:8px 0 16px}
+.ds-button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;background:var(--surface,#25232d);border:1px solid var(--line);border-radius:12px;padding:8px 13px;color:var(--fg);font:600 .94rem/1.35 "Golos Text",system-ui,sans-serif;cursor:pointer;max-width:100%;overflow-wrap:anywhere;white-space:normal}
+.ds-button:focus-visible,.ds-link:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.ds-link,.ds-button:hover,.ds-button[aria-pressed=true],[data-fav][aria-pressed=true],a.ds-alert{color:var(--gold)!important}
+.ds-button[aria-pressed=true],.ds-button:hover{background:var(--gold-bg,#E7BD5216);border-color:var(--gold)}
+.ds-row .ds-title{background:none;border:0;text-align:left;justify-content:start;padding:4px 0;color:var(--fg);font-size:1.07rem;min-height:40px}
+.ds-link{display:inline-block;font-size:.95rem;font-weight:600;text-underline-offset:4px;padding-block:6px}
+.ds-group{margin:12px 0}
+.ds-group details{width:100%;padding:0}
+.ds-group summary{cursor:pointer;padding:12px 0}
+#shelf .block{max-width:840px;margin:auto;padding-top:34px}
+#dsTabs{margin:18px 0}
+#dsList{padding:10px 18px;background:var(--surface);border:1px solid var(--line);border-radius:18px}
+#dsList>.ds-row:first-child,.ds-group>.ds-row:first-child{border:0}
+#dsList>.ds-button{margin:0 6px 12px 0}
+#dsReset{margin-top:20px;color:var(--muted)}
+@media(max-width:480px){#dsTabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}#dsTabs .ds-button{padding:8px 4px}#dsList{padding:10px 12px}.ds-actions .ds-button{width:100%}}
+
+.ds-tver{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:18px;border:1px solid var(--line);border-radius:16px;margin-bottom:12px;color:inherit;text-decoration:none}
+.ds-tver:hover{border-color:var(--gold)}
+.ds-tver strong{color:var(--gold)}

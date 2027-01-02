@@ -18,8 +18,13 @@ function input(placeholder,size=40){let a=E("input");a.placeholder=placeholder;a
 function select(entries){let a=E("select");entries.forEach(([v,t])=>a.add(new Option(t,v)));return a}
 function section(name,open=false){let d=E("details");d.append(E("summary",name));d.open=open;return d}
 function badges(x){
- let line=row();if(x.number)line.append(chip("✦ Основатель № "+x.number));
- if(x.channel)line.append(link("✓ Канал проверен ↗",x.channel,true));
+ let line=row();
+ const rep=window.DSADiscovery?.reputation(x);if(rep)line.append(rep);
+ if(x.number)line.append(chip("✦ Основатель № "+x.number));
+ if(x.channel){
+  const anchor=link("✓ Канал проверен ↗",x.channel,true);
+  anchor.dataset.authorNick=x.nick;line.append(anchor)
+ }
  return line
 }
 function personal(x){
@@ -33,7 +38,8 @@ function personal(x){
  if(x.fee===0&&x.support){
   const u=new URL(x.support);
   if(u.protocol==="https:"&&["boosty.to","ko-fi.com"].includes(u.hostname)){
-   panel.append(link("Поддержать на "+u.hostname+" ↗",x.support,true),hint("Выбери сумму и доступную валюту на странице сервиса. Площадка не подтверждает внешний перевод."));
+   const anchor=link("Поддержать на "+u.hostname+" ↗",x.support,true);
+   anchor.dataset.authorNick=x.nick;panel.append(anchor,hint("Выбери сумму и доступную валюту на странице сервиса. Площадка не подтверждает внешний перевод."));
    let img=box("da-qr");
    panel.append(button("QR страницы автора",async()=>{
     if(img.childElementCount){img.hidden=!img.hidden;return}
@@ -57,6 +63,8 @@ window.DSAProfile=async(s,n,p)=>{
  try{
  const [x]=await publicData({nick:p.nick||n});if(!x)return;
  a.append(badges(x));
+ const follow=s.querySelector(".ds-actions [data-ds-nick]");
+ if(follow&&window.DSADiscovery)follow.replaceWith(DSADiscovery.followButton(x.nick,true,x.projects));
  for(const team of x.teams){let line=row(E("b",team.name));team.members.forEach(m=>line.append(profile(m)));a.append(line)}
  for(const item of x.projects){
   const current=(p.projects||[]).find(w=>w.pid===item.pid);
@@ -74,7 +82,15 @@ window.DSAProject=async(host,g)=>{
   const items=await publicData({pid:g.id});if(!host.isConnected)return;
   msg.remove();
   if(items[0]?.quote)host.append(E("b","Согласованная цена — "+amount(items[0].quote)),hint("Продажи с распределением долей пока не открыты."));
-  for(const x of items){host.append(row(profile(x.nick),chip("✓ "+x.role)),badges(x),personal(x))}
+  for(const x of items){
+   const person=row(profile(x.nick),chip("✓ "+x.role));
+   if(window.DSADiscovery){
+    const same=host.parentNode.querySelector(".ds-main-follow");
+    if(same?.dataset.dsNick===x.nick.toLowerCase())same.remove();
+    person.append(DSADiscovery.followButton(x.nick,true,x.projects))
+   }
+   host.append(person,badges(x),personal(x))
+  }
   if(!items.length)host.append(hint("У этой версии пока нет подтверждённых участников. Поддержка откроется после проверки."));
  }catch{msg.textContent="Не удалось загрузить список авторов."}
  host.append(link("Я участвовал в проекте · подтвердить вклад",route));
