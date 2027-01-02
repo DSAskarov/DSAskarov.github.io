@@ -988,15 +988,15 @@ function studioModel(s,users,now){
 async function studioAPI(b,u,admin,origin,publicRead=false){
  try{
   const {s,raw}=await studioRead();
-  if(publicRead&&!s.claims.length)return reply(200,{items:[]},origin);
+  if(publicRead&&!s.claims.length)return reply(200,{items:[],engagement:true},origin);
   const users=await q("SELECT uid, nick FROM users;");
   const model=studioModel(s,users,Date.now());
   if(publicRead){
-   if(b.nick){const id=model.find(b.nick);return reply(200,{items:[model.summary(id)]},origin)}
+   if(b.nick){const id=model.find(b.nick);return reply(200,{items:[model.summary(id)],engagement:true},origin)}
    authorCheck(isPid(b.pid),"Укажите проект.");
    const items=s.claims.filter(c=>c.kind==="work"&&c.pid===b.pid&&model.verified(c)).map(c=>({...model.summary(c.uid,b.pid),role:c.role,parent:c.parent||undefined}));
    if(items.length)items[0].quote=model.price(b.pid);
-   return reply(200,{items},origin)
+   return reply(200,{items,engagement:true},origin)
   }
   if(b.action==="list"){
    const data=model.read(u?.uid,admin);
@@ -1400,7 +1400,7 @@ exports.handler = async (event, ctx) => {
           if (rows[0]) { await npdCancel(rows[0].id); await setSt(rows[0].id, "refunded") } } } } catch (e) { console.error("yk hook", e && e.message) }
     return { statusCode: 200, headers: { "Content-Type": "text/plain" }, body: "ok" };
   }
-  if (a === "ping") return reply(200, { ok: true, ts: Date.now() }, origin);
+  if (a === "ping") return reply(200, { ok: true, ts: Date.now(), diary: true }, origin);
   if (!ORIGINS.includes(origin)) return reply(403, { error: "Запрос с чужого сайта" }, origin);
   try { try { await db(ctx) } catch (_) { await new Promise(r => setTimeout(r, 700)); await db(ctx) } } catch (e) { console.error("db", e && e.message); return reply(503, { error: "Сервер просыпается, попробуйте через минуту", detail: process.env.DEBUG === "1" ? String(e && e.message).slice(0, 300) : undefined, tok: process.env.DEBUG === "1" ? !!(ctx && ctx.token) : undefined }, origin) }
 

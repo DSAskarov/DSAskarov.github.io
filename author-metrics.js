@@ -2,9 +2,19 @@
 (()=>{
 "use strict";
 const endpoint="https://functions.yandexcloud.net/d4enbk0c6huhltqsm5av?a=engagement",last=new Map();
+// Use the existing public profile response. Older APIs get no event requests.
+const pending=new Set();
+window.DSAActivityReady=()=>{
+ const ids=[...pending];pending.clear();
+ if(window.DSAActivitySupported===true)for(const id of ids)count("card",id)
+};
 function count(kind,target){
  if(!target||navigator.doNotTrack==="1"||navigator.globalPrivacyControl)return;
  try{if(localStorage.getItem("iigry-team"))return}catch{}
+ if(window.DSAActivitySupported!==true){
+  if(window.DSAActivitySupported===undefined&&kind==="card"&&pending.size<10)pending.add(target);
+  return
+ }
  const k=kind+"|"+target, now=Date.now();
  if(now-(last.get(k)||0)<6000)return;
  last.set(k,now);
