@@ -1,0 +1,168 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer"><meta name="description" content="Подготовьте демо, заполните заявку и подтвердите авторство игры, программы, сервера или мода. Пошаговая инструкция с примерами.">
+<title>Как опубликовать игру или программу · прИИложения</title><style>
+#author-guide {
+  --ag-ink:#172239; --ag-body:#303d53; --ag-muted:#53637a; --ag-line:#d5dfe6;
+  --ag-deep:#095e5c; --ag-accent:#09766d; --ag-wash:#e8f5f2; --ag-paper:#fff;
+  --ag-warm:#844612; --ag-cream:#fff3dc; --ag-bad:#a52a3e; --ag-rose:#fcebf0;
+  display:block; max-width:860px; min-width:0; margin:0 auto; color:var(--ag-body);
+  font:400 16px/1.49 Arial, "Liberation Sans", sans-serif; text-align:left;
+  color-scheme:light; overflow-wrap:anywhere; text-transform:none;
+  container-name:ag-pages; container-type:inline-size;
+}
+#author-guide, #author-guide * {box-sizing:border-box}
+#author-guide .ag-sheet {
+  display:flex; flex-direction:column; gap:20px; margin:0 0 18px; padding:clamp(17px,5vw,43px);
+  border:1px solid var(--ag-line); border-radius:17px; background:var(--ag-paper); min-width:0;
+}
+#author-guide .ag-sheet:last-child {margin-bottom:0}
+#author-guide header, #author-guide footer {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px;
+  font-size:.8em; font-weight:700; color:var(--ag-muted)
+}
+#author-guide header {padding-bottom:12px; border-bottom:2px solid var(--ag-accent); letter-spacing:.03em}
+#author-guide header span:first-child {color:var(--ag-deep)}
+#author-guide footer {border-top:1px solid var(--ag-line); padding-top:11px; margin-top:auto}
+#author-guide footer span:last-child{color:var(--ag-deep);font-variant-numeric:tabular-nums}
+#author-guide h2, #author-guide h3, #author-guide p, #author-guide ul, #author-guide dl, #author-guide dd {margin:0;padding:0}
+#author-guide h2 {font:700 2em/1.1 Arial, "Liberation Sans", sans-serif; letter-spacing:-.03em; color:var(--ag-ink)}
+#author-guide h3 {font:700 1.17em/1.28 Arial, "Liberation Sans", sans-serif; color:var(--ag-ink)}
+#author-guide .ag-lead {margin-top:8px; font-size:1.04em; color:var(--ag-muted)}
+#author-guide p+p, #author-guide h3+p, #author-guide h3+ul {margin-top:6px}
+#author-guide a {color:var(--ag-deep); text-decoration:underline; text-underline-offset:2px}
+#author-guide a:focus-visible {outline:3px solid var(--ag-accent); outline-offset:3px}
+#author-guide strong {font-weight:700; color:var(--ag-ink)}
+#author-guide code {font:600 .93em/1.35 "Liberation Mono", Consolas, monospace; color:var(--ag-deep); white-space:normal; overflow-wrap:anywhere}
+#author-guide .ag-step {display:grid; grid-template-columns:2em minmax(0,1fr); align-items:start; gap:.77em}
+#author-guide .ag-n {font-size:.93em; color:var(--ag-deep); font-weight:700; background:var(--ag-wash); border:1px solid #a2cec7; text-align:center; border-radius:8px; line-height:1.94}
+#author-guide .ag-list {list-style:none; display:grid; gap:5px}
+#author-guide .ag-list li {margin:0; padding:0 0 0 1.4em; position:relative}
+#author-guide .ag-list li::before {content:"";position:absolute; left:0; top:.33em; width:.73em; height:.73em; border:1.3px solid var(--ag-accent); border-radius:3px}
+#author-guide .ag-table {margin:9px 0; border-top:1px solid var(--ag-line)}
+#author-guide .ag-table>div {display:grid; gap:1em; grid-template-columns:minmax(8em,23%) minmax(0,1fr); padding:7px 0; border-bottom:1px solid var(--ag-line)}
+#author-guide .ag-table dt {color:var(--ag-ink); font-weight:700}
+#author-guide .ag-table .ag-caution {color:var(--ag-warm)}
+#author-guide .ag-table .ag-stop {color:var(--ag-bad)}
+#author-guide .ag-table .ag-go {color:var(--ag-deep)}
+#author-guide .ag-note {background:var(--ag-wash); padding:13px 15px; border-left:3px solid var(--ag-accent); border-radius:0 9px 9px 0}
+#author-guide .ag-note.ag-attention {background:var(--ag-cream); border-color:#c67b22}
+#author-guide .ag-note.ag-risk {background:var(--ag-rose); border-color:var(--ag-bad)}
+#author-guide .ag-note h3 {font-size:1.03em}
+#author-guide .ag-note p+p {margin-top:5px}
+#author-guide .ag-columns {display:grid;grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; margin:9px 0}
+#author-guide .ag-columns>div {border-top:2px solid var(--ag-line); padding-top:10px}
+#author-guide .ag-columns h3 {font-size:1.07em}
+@container ag-pages (max-width:560px){
+  #author-guide .ag-sheet {font-size:15px; padding:16px; gap:18px}
+  #author-guide h2 {font-size:1.65em}
+  #author-guide header, #author-guide footer {font-size:.76em}
+  #author-guide .ag-table>div, #author-guide .ag-columns {grid-template-columns:minmax(0,1fr); gap:5px}
+  #author-guide .ag-step {grid-template-columns:1.7em minmax(0,1fr); gap:.54em}
+  #author-guide .ag-n {line-height:1.67}
+  #author-guide .ag-note {padding:11px}
+}
+@page ag-print {size:A4; margin:0}
+@media print {
+  #author-guide {page:ag-print; margin:0; width:210mm; max-width:none; font-size:10.65pt; line-height:1.38;
+    print-color-adjust:exact; -webkit-print-color-adjust:exact; container-type:normal}
+  #author-guide .ag-sheet {page:ag-print; width:210mm; min-height:296mm; margin:0; padding:12mm 15mm 11mm; gap:4.2mm;
+    border:0; border-radius:0; break-after:page}
+  #author-guide .ag-sheet:last-child {break-after:auto}
+  #author-guide header {padding-bottom:2.6mm}
+  #author-guide h2 {font-size:22pt}
+  #author-guide .ag-table>div {padding:1.6mm 0}
+  #author-guide .ag-note {padding:3mm 3.5mm}
+  #author-guide .ag-step, #author-guide .ag-note, #author-guide .ag-table>div {break-inside:avoid}
+}
+
+#author-guide .ag-list li{padding-left:0}
+#author-guide .ag-list li::before{display:none}
+#author-guide .ag-list label{display:flex;gap:.65em;align-items:flex-start;cursor:pointer}
+#author-guide .ag-list input{flex:0 0 1.05em;width:1.05em;height:1.05em;margin:.23em 0 0;font:inherit;accent-color:var(--ag-accent)}
+#author-guide .ag-list label:has(input:checked) span{color:var(--ag-deep)}
+body{margin:0;background:#101014}
+nav{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;max-width:860px;margin:20px auto;color:white;font:600 15px/1.35 system-ui}
+nav a{color:inherit;text-underline-offset:4px}nav a.cta{margin-left:auto;background:#ffdb79;color:#231708;border-radius:10px;padding:12px 16px;text-decoration:none}
+#author-guide h1{font:700 2em/1.11 Arial,sans-serif;letter-spacing:-.03em;color:var(--ag-ink);margin:0}
+@media screen{
+ body{margin:0;padding:0 12px 15px;background:radial-gradient(60vw 45vh at 70% 0%,#221e18,#0b0a0e)}
+ #author-guide{--ag-ink:#fafafa;--ag-paper:#16151a;--ag-body:#e6e5ea;--ag-line:#37363d;--ag-muted:#bbbcc7;--ag-cream:#33281f;--ag-deep:#ffd772;--ag-accent:#e7bd52;--ag-wash:#26232a}
+ #author-guide .ag-n{background:#e7bd5215;border-color:#e7bd5259}
+ #author-guide .ag-sheet{scroll-margin:20px}
+ #author-guide a:focus-visible,nav a:focus-visible{outline:2px solid #ffd772;outline-offset:3px}
+ #author-guide h1{font-size:clamp(1.7rem,5vw,2.4rem)}
+ @media(max-width:620px){nav{font-size:14px;gap:12px}nav .cta{margin-left:0!important;width:100%;text-align:center}}
+}
+@media print{body{background:white}nav{display:none}#author-guide h1{font-size:21pt}}
+</style></head><body><nav aria-label="Руководство автора"><a href="./#catalog">← Каталог</a><a href="#prepare">Старт</a><a href="#form">Заявка</a><a href="#answer">Статус</a><a class="cta" href="kak-opublikovat.html">Начать публикацию</a></nav>
+<main id="author-guide">
+<section class="ag-sheet" id="prepare">
+<header><span>прИИложения · ИИгры</span><span>Руководство автора</span></header>
+<div><h1>Как опубликовать игру или программу</h1>
+<p class="ag-lead">Одна заявка на один проект. Вы даёте ссылку на демо и подтверждаете авторство. Команда проверяет релиз, выпускает карточку и связывает её с вашим профилем.</p></div>
+<div class="ag-note"><h3>Что подготовить до входа</h3>
+<ul class="ag-list">
+<li><label><input type="checkbox"> <span>Публичную страницу демо, которая открывается с телефона и компьютера без вашего аккаунта.</span></label></li>
+<li><label><input type="checkbox"> <span>Страницу релиза или проекта с именем автора, номером версии и условиями использования. Это может быть та же страница, если на ней есть все сведения.</span></label></li>
+<li><label><input type="checkbox"> <span>Название, описание и при желании прямую ссылку на бесплатный файл. Сайт принимает ссылки, загрузки архива с устройства в форме нет.</span></label></li>
+</ul></div>
+<aside class="ag-note ag-attention"><h3>Если у вас только файлы игры</h3>
+<p>Для браузерной игры подготовьте <code>index.html</code> и папки ресурсов. Создайте отдельный репозиторий на GitHub, загрузите в корень только публичную сборку. В <strong>Settings → Pages</strong> выберите <strong>Deploy from a branch</strong>, ветку main и папку / (root). Нажмите Save. После выпуска скопируйте адрес страницы игры. <a href="https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site">Инструкция GitHub</a>.</p></aside>
+<div class="ag-step"><span class="ag-n">1</span><div><h3>Войдите под своим аккаунтом</h3>
+<p>Откройте <a href="kak-opublikovat.html">мастер публикации</a>. На вкладке «Почта» укажите адрес Gmail, Яндекса или другого сервиса. Запросите код и введите шесть цифр из письма. Если вы уже входили через Telegram, используйте прежний способ. Телефон должен быть привязан заранее.</p>
+<p>Выберите свободный ник длиной 2–30 знаков. Нажмите <strong>«Сохранить ник»</strong>. Проверьте, как он написан. По нему посетители найдут ваши работы.</p></div></div>
+<div class="ag-step"><span class="ag-n">2</span><div><h3>Выберите тип проекта</h3>
+<dl class="ag-table">
+<div><dt>Приложение</dt><dd>Укажите платформу и способ запуска. Для APK или EXE сделайте страницу с обзором, снимками экрана и примером работы.</dd></div>
+<div><dt>Игра</dt><dd>Дайте ссылку на запуск. В <a href="masterskaya.html">Мастерской</a> нажмите «Опубликовать в каталоге», чтобы перенести игру в форму. Если ссылка слишком длинная, скачайте HTML и разместите на своём сайте.</dd></div>
+<div><dt>Мод или сервер</dt><dd>Введите название игры. На странице демо покажите совместимую версию, установку или порядок подключения.</dd></div>
+</dl></div></div>
+<div class="ag-step"><span class="ag-n">3</span><div><h3>Укажите основу</h3>
+<p>Для своей работы оставьте «Нет, это мой оригинал». Для доработки выберите ближайшую версию и опишите изменения в 5–140 знаках. Если её нет в списке, <a href="./#talk">уточните у команды</a>, как добавить основу. Заранее получите разрешение на использование чужих материалов.</p></div></div>
+<footer><span>01 · Подготовка</span><span>1 / 3</span></footer>
+</section>
+<section class="ag-sheet" id="form">
+<header><span>прИИложения · ИИгры</span><span>Руководство автора</span></header>
+<div><h2>Как заполнить карточку</h2><p class="ag-lead">«Дальше» становится доступно после проверки текущего шага. Вернуться можно кнопкой «Назад» или по номеру пройденного шага.</p></div>
+<div class="ag-step"><span class="ag-n">4</span><div><h3>Опишите проект без ссылок</h3>
+<p>Название должно быть уникальным и занимать 3–80 знаков. Жанр или назначение — до 40 знаков. Описание — 20–400. Подскажите, кому пригодится проект и как начать.</p>
+<div class="ag-columns">
+<div><h3>Игра · «Маяк в тумане»</h3><p>Проведите лодку к берегу за три минуты. Обходите рифы и собирайте фонари. Играйте в браузере касаниями или стрелками.</p></div>
+<div><h3>Программа · «Список дел»</h3><p>Составьте план на день в Windows. Введите первую задачу и нажмите Enter. Список хранится на этом компьютере, интернет не требуется.</p></div>
+</div></div></div>
+<div class="ag-step"><span class="ag-n">5</span><div><h3>Проверьте демо и файл</h3>
+<p>Вставьте адрес HTTPS длиной до 300 знаков и нажмите <strong>«Проверить ссылку»</strong>. Если есть файл, вставьте его адрес ниже и нажмите <strong>«Проверить полную версию»</strong>. По возможности используйте постоянный адрес конкретной версии. После замены ссылки повторите проверку.</p>
+<p>Откройте адрес в приватном окне. Если запрашивается доступ, исправьте настройки только этой страницы или файла. Не вставляйте ключи, пароли и закрытую платную сборку.</p></div></div>
+<div class="ag-step"><span class="ag-n">6</span><div><h3>Укажите цену и доступность исходников</h3>
+<p><strong>Бесплатно.</strong> Выберите «Внешняя цена» и оставьте 0 ₽. Отметьте «Код открыт», только если исходники действительно доступны. Для бесплатной программы можно оставить код закрытым.</p>
+<p><strong>Платно.</strong> Введите итоговую цену до 100 000 ₽ и проверьте ссылку оплаты. Цена доработки не может быть ниже цены основы. «Хочу получить» показывает предварительный расчёт. Платные заявки рассматриваются отдельно. Автоматическое распределение денег ещё не подключено.</p></div></div>
+<div class="ag-step"><span class="ag-n">7</span><div><h3>Подтвердите авторство</h3>
+<p>Укажите публичную ссылку HTTPS на релиз и опишите права в 10–240 знаках. Например, «Я автор кода и интерфейса версии 1.2. Иконки нарисовал сам». Для доработки назовите участников и основание разрешения. Контактная почта необязательна.</p>
+<p>Проверьте все три согласия и <a href="./#terms">условия публикации</a>. После правок отметьте согласия заново.</p></div></div>
+<footer><span>02 · Карточка и права</span><span>2 / 3</span></footer>
+</section>
+<section class="ag-sheet" id="answer">
+<header><span>прИИложения · ИИгры</span><span>Руководство автора</span></header>
+<div><h2>Как получить ответ и проверить выпуск</h2><p class="ag-lead">Проверка ссылки в форме показывает, что ресурс доступен. Решение о публикации принимает команда после проверки проекта и прав.</p></div>
+<div class="ag-step"><span class="ag-n">8</span><div><h3>Сверьте сводку и отправьте заявку</h3>
+<p>Перепроверьте ник, описание, цену, версию и ссылки. Нажмите <strong>«Отправить на проверку»</strong> один раз, пройдите проверку «Я не робот», если она появится. При превышении 3 000 знаков сократите текст. Дождитесь номера обращения.</p></div></div>
+<div class="ag-step"><span class="ag-n">9</span><div><h3>Сохраните номер и следите за статусом</h3>
+<p>Откройте <a href="kabinet.html">Кабинет</a> → «Мои проекты» → «Статус и ответы» либо <a href="otvet.html">найдите ответ по номеру</a>. Если видите «Добавить подтверждение прав», перейдите по этой кнопке в Студию. Введите доказательства для указанного кода работы. Повторно отправлять проект не нужно.</p>
+<dl class="ag-table">
+<div><dt>Новая</dt><dd>Заявка зарегистрирована и ждёт проверки.</dd></div>
+<div><dt>В работе</dt><dd>Прочитайте ответы. При замечаниях исправьте конкретную проблему и сообщите команде, что изменилось.</dd></div>
+<div><dt>Принято</dt><dd>Найдите проект в каталоге, проверьте запуск и переход в профиль. Если карточки нет, уточните у команды по названию и нику.</dd></div>
+<div><dt>Отклонено</dt><dd>Прочитайте причину. Если нужен новый релиз, подготовьте исправленную версию с новым адресом и пройдите проверку заново.</dd></div>
+</dl></div></div>
+<aside class="ag-note ag-attention"><h3>Что можно отправлять друзьям</h3>
+<p>Делитесь публичной карточкой из каталога. Номер обращения и ссылку на ответы храните у себя. По ним другой человек может открыть переписку. Код работы вида <code>new-…</code> нужен для проверки авторства в Студии.</p></aside>
+<div class="ag-columns">
+<div><h3>Пропала связь</h3><p>Откройте тот же браузер и войдите в прежний аккаунт. Сначала проверьте «Мои проекты». Черновик хранится на этом устройстве. После очистки данных он может исчезнуть.</p></div>
+<div><h3>После публикации</h3><p>В профиле добавьте аватар. Подтвердите канал в <a href="kabinet.html#studio">Студии</a>. Для обновления укажите команде ссылку на карточку, номер версии и список правок. Новая самостоятельная доработка проходит через шаг 3.</p></div>
+</div>
+<footer><span>03 · Статус и обновления</span><span>3 / 3</span></footer>
+</section>
+</main>
+<nav aria-label="Следующий шаг"><a href="#prepare">К началу ↑</a><a href="kabinet.html">Мои проекты</a><a class="cta" href="kak-opublikovat.html">Открыть мастер →</a></nav>
+</body></html>
