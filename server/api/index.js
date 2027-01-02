@@ -314,7 +314,8 @@ async function tgUpdate(u) {
         const me = (await q(`DECLARE $c AS Utf8; SELECT name, role FROM tg WHERE chat=$c;`, { $c: TypedValues.utf8(chat) }))[0]; if (me) await sendStats(chat, me);
         await tgApi("answerCallbackQuery", { callback_query_id: cq.id }); return }
       if (u.callback_query && /^[LN]:[0-9a-f]{24}$/.test(String(u.callback_query.data || ""))) { const cq = u.callback_query, chat = String(cq.message && cq.message.chat && cq.message.chat.id || ""), [k, code] = cq.data.split(":");
-        const l = (await q(`DECLARE $c AS Utf8; SELECT st, exp, uid FROM ulogin WHERE code=$c;`, { $c: u8(code) }))[0]; let t;
+        const l = (await q(`DECLARE $c AS Utf8; SELECT st, exp, uid, ph FROM ulogin WHERE code=$c;`, { $c: u8(code) }))[0]; let t;
+        if (l && String(l.ph).startsWith("hz1:") && (!chat || cq.message.chat.type !== "private" || !cq.from || String(cq.from.id) !== chat)) { await tgApi("answerCallbackQuery", { callback_query_id: cq.id }); return }
         if (!chat || !l || l.st !== "wait" || num(l.exp) < Date.now()) t = "Ссылка для входа устарела. Нажмите «Войти» на сайте ещё раз.";
         else if (k === "N") { await q(`DECLARE $c AS Utf8; DECLARE $s AS Utf8; UPDATE ulogin SET st=$s WHERE code=$c;`, { $c: u8(code), $s: u8("no") }); t = "Вход отменён. Если вы не нажимали «Войти» — кто-то прислал вам чужую ссылку, просто не переходите по таким." }
         else if (l.uid) { const other = await userByChat(chat);
@@ -347,9 +348,11 @@ async function tgUpdate(u) {
       if (/^\/(phone|телефон)|^\/start phone$/i.test(txt)) { if (!(await userByChat(chat))) { await say("Сначала войдите на сайт через Telegram (кнопка «Войти» на dsaskarov.github.io)."); return }
         await say("Чтобы входить на сайт по номеру телефона, нажмите кнопку ниже — Telegram передаст ваш номер (только ваш, чужой нельзя).", { keyboard: [[{ text: "📱 Поделиться моим номером", request_contact: true }]], resize_keyboard: true, one_time_keyboard: true }); return }
       const sm = /^\/start\s+in_([0-9a-f]{24})$/.exec(txt);
-      if (sm) { const l = (await q(`DECLARE $c AS Utf8; SELECT st, exp FROM ulogin WHERE code=$c;`, { $c: u8(sm[1]) }))[0];
+      if (sm) { const l = (await q(`DECLARE $c AS Utf8; SELECT st, exp, ph FROM ulogin WHERE code=$c;`, { $c: u8(sm[1]) }))[0];
         if (!l || l.st !== "wait" || num(l.exp) < Date.now()) { await say("Ссылка для входа устарела — нажмите «Войти» на сайте ещё раз."); return }
-        await say("🔐 <b>Вход на сайт dsaskarov.github.io</b>\n\nПодтвердите, если это вы только что нажали «Войти через Telegram». Если нет — нажмите «Это не я»: значит, кто-то прислал вам чужую ссылку.",
+        const hz = String(l.ph).startsWith("hz1:");
+        if (hz && (!u.message || u.message.chat.type !== "private")) return;
+        await say("🔐 <b>Вход на сайт " + (hz ? "«Горизонт» (minecraft.dsaproject.com)" : "dsaskarov.github.io") + "</b>\n\nПодтвердите, если это вы только что нажали «Войти через Telegram». Если нет — нажмите «Это не я»: значит, кто-то прислал вам чужую ссылку.",
           { inline_keyboard: [[{ text: "✅ Да, это я", callback_data: "L:" + sm[1] }, { text: "✖️ Это не я", callback_data: "N:" + sm[1] }]] }); return }
       if (/^\/(my|мои)/i.test(txt)) { await sendMy(chat); return }
       const lm = /^\/link\s+(\d{6})$/.exec(txt) || (/^\d{6}$/.test(txt) ? [0, txt] : null);
@@ -602,6 +605,45 @@ async function googleAccount(b, origin, ip) {
   if(await isBanned(uid))return err(403,"Вход ограничен.");
   return reply(200,{st:"ok",token:await newSession(uid)},origin);
 }
+// Локальный адаптер для двух запросов сервиса «Горизонт». Использует существующее
+// подтверждение у бота. Код для «Горизонта» нельзя обменять на полную сессию ИИгр.
+async function horizonAccount(a, event, hd, origin) {
+  const send = (status, data) => reply(status, data, origin);
+  const now = Date.now();
+  if (a === "hzlogin") {
+    const key = "hz:" + ipOf(event, hd);
+    const lim = await limit(key, now, 1000, 120);
+    if (lim.err) return send(429, { error: lim.err });
+    await q("DECLARE $ip AS Utf8; DECLARE $ts AS Uint64; DECLARE $c AS Uint64; UPSERT INTO rl (ip, ts, cnt) VALUES ($ip, $ts, $c);",
+      { $ip: u8(key), $ts: u64(now), $c: u64(lim.cnt + 1) });
+    const code = crypto.randomBytes(12).toString("hex");
+    const poll = crypto.randomBytes(24).toString("base64url");
+    await q("DECLARE $c AS Utf8; DECLARE $p AS Utf8; DECLARE $s AS Utf8; DECLARE $u AS Utf8; DECLARE $e AS Uint64; INSERT INTO ulogin (code, ph, st, uid, exp) VALUES ($c, $p, $s, $u, $e);",
+      { $c: u8(code), $p: u8("hz1:" + Hs("hz:poll:" + poll)), $s: u8("wait"), $u: u8(""), $e: u64(now + 600000) });
+    return send(200, { code, poll, link: "https://t.me/iigry_bot?start=in_" + code });
+  }
+  const { code, poll } = parse(event) || {};
+  if (typeof code !== "string" || typeof poll !== "string" ||
+      !/^[0-9a-f]{24}$/.test(code) || !/^[A-Za-z0-9_-]{32}$/.test(poll)) {
+    return send(400, { error: "Неверный формат подтверждения" });
+  }
+  const params = { $c: u8(code), $p: u8("hz1:" + Hs("hz:poll:" + poll)) };
+  const filter = "DECLARE $c AS Utf8; DECLARE $p AS Utf8; ";
+  const [entry] = await q(filter + "SELECT st, exp FROM ulogin WHERE code=$c AND ph=$p;", params);
+  if (!entry || num(entry.exp) <= now) return send(200, { st: "gone" });
+  if (entry.st === "wait") return send(200, { st: "wait" });
+  // Одна транзакция чтения и удаления. При конкурирующих запросах только
+  // один получит строку с подтверждённым входом.
+  const [login] = await q(filter + "SELECT st, uid, exp FROM ulogin WHERE code=$c AND ph=$p; DELETE FROM ulogin WHERE code=$c AND ph=$p;", params);
+  if (!login || num(login.exp) <= Date.now()) return send(200, { st: "gone" });
+  if (login.st !== "ok" || !login.uid || await isBanned(login.uid)) return send(200, { st: "no" });
+  const [u] = await q("DECLARE $u AS Utf8; SELECT uid, chat, nick FROM users WHERE uid=$u;", { $u: u8(login.uid) });
+  if (!u || !u.chat || !u.nick) return send(200, { st: "no" });
+  const tm = await teamOfUser(u);
+  const owner = !!(tm && tm.role === "admin" && /^DSAskarov$/i.test(u.nick));
+  return send(200, { st: "ok", user: { horizonId: Hs("hz:user:v1:" + u.uid), nick: u.nick, named: !/^Автор-/.test(u.nick) }, owner });
+}
+
 async function authOf(k) { return (await q(`DECLARE $k AS Utf8; SELECT uid FROM uauth WHERE k=$k;`, { $k: u8(k) }))[0] || null }
 async function authsOf(uid) { const r = await q(`SELECT k, uid FROM uauth;`); return r.filter(x => x.uid === uid).map(x => x.k) }
 async function newUser(chat) { const u = { uid: crypto.randomBytes(8).toString("hex"), chat: chat || "", nick: "Автор-" + crypto.randomBytes(2).toString("hex").toUpperCase(), ts: Date.now() };
@@ -1578,9 +1620,11 @@ exports.handler = async (event, ctx) => {
     return { statusCode: 200, headers: { "Content-Type": "text/plain" }, body: "ok" };
   }
   if (a === "ping") return reply(200, { ok: true, publishing:true, uploads:true, ts: Date.now() }, origin);
-  if (!ORIGINS.includes(origin)) return reply(403, { error: "Запрос с чужого сайта" }, origin);
+  const horizon = a === "hzlogin" || a === "hzcheck";
+  if (horizon ? (method !== "POST" || origin !== "https://minecraft.dsaproject.com") : !ORIGINS.includes(origin)) return reply(403, { error: "Запрос с чужого сайта" }, origin);
   try { try { await db(ctx) } catch (_) { await new Promise(r => setTimeout(r, 700)); await db(ctx) } } catch (e) { console.error("db", e && e.message); return reply(503, { error: "Сервер просыпается, попробуйте через минуту", detail: process.env.DEBUG === "1" ? String(e && e.message).slice(0, 300) : undefined, tok: process.env.DEBUG === "1" ? !!(ctx && ctx.token) : undefined }, origin) }
 
+  if (horizon) return await horizonAccount(a, event, hd, origin);
   if(a==="voice"&&method==="GET")return reply(200,{prod:VOICE,price:voicePrice,lifetime:true,available:!!(YK_SECRET&&YK_SHOP)},origin);
   if(a==="published"&&method==="GET")return responseOf(origin,publicCatalogue);
   if(a==="publicFile"&&method==="POST")return responseOf(origin,async()=>{
