@@ -38,7 +38,7 @@ function check(data,base=[]){
 async function read(){
  const c=new AbortController(),timer=setTimeout(()=>c.abort(),8000);
  try{
-  const r=await fetch("./community.json",{cache:"no-store",credentials:"omit",redirect:"error",signal:c.signal});
+  const r=await fetch("https://functions.yandexcloud.net/d4enbk0c6huhltqsm5av?a=published",{cache:"no-store",credentials:"omit",redirect:"error",signal:c.signal});
   if(!r.ok)throw Error("Каталог недоступен. Обновите страницу позднее.");
   return await r.json()
  }finally{clearTimeout(timer)}

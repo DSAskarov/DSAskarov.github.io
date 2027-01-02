@@ -85,6 +85,10 @@ main{width:100%;grid-template-columns:minmax(0,1fr);padding-bottom:54px}.step,la
 .quick{display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-weight:600;font-size:.94rem}.quick a{text-underline-offset:4px}
 #tip{padding:10px 14px;border-left:3px solid var(--gold);background:#e7bd520a;margin:0;font-size:.92rem;color:#ddd9cc}
 #draftNote{color:#ffd590}#draftNote:empty{display:none}
+.project-package{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;border:1px dashed #e7bd5266;background:#e7bd5206;padding:14px;border-radius:14px;min-width:0}
+.project-package p{margin:0}.project-package p:empty{display:none}.project-package strong{color:var(--gold)}.project-package progress{width:100%;accent-color:var(--gold)}
+.project-package input[type=file]{padding:6px;overflow:hidden;text-overflow:ellipsis}
+.project-package input::file-selector-button{padding:9px 10px;margin-right:8px;cursor:pointer;background:#2c2930;color:inherit;border:0;border-radius:8px}
 .nav button{color:inherit;font:inherit;border:0;background:transparent;padding:0;cursor:pointer}
 @media(max-width:520px){body{padding:12px}.step{padding:14px}.row .btn{flex:auto}.big{font-size:1.26rem}.nav span{font-size:.77rem}select{font-size:.94rem}}
 </style>
@@ -100,11 +104,11 @@ main{width:100%;grid-template-columns:minmax(0,1fr);padding-bottom:54px}.step,la
 <div class="row"><button class="btn ghost" id="prev" type="button">← Назад</button><button class="btn" id="next" type="button">Дальше →</button><button class="btn ghost" id="reset" type="button" style="margin-left:auto">Начать заново</button></div>
 <p class="muted">Вопросы — в <a href="./#talk">обсуждениях</a> или в Telegram <a href="https://t.me/dsaskarov" target="_blank" rel="noopener">@dsaskarov</a>.</p>
 </main>
-<script src="community.js"></script><script src="author-price.js"></script>
+<script src="community.js"></script><script src="author-price.js"></script><script src="upload.js"></script>
 <script>
 const PROJ=[{"id": "p01", "t": "Кот на орбите", "a": "pixel_ira", "p": 0, "c": "game", "soon": false}, {"id": "p05", "t": "Ферма слов", "a": "tanya_words", "p": 0, "c": "game", "soon": false}, {"id": "p08", "t": "Оригами-блоки", "a": "origami_bot", "p": 0, "c": "game", "soon": false}, {"id": "p09", "t": "Меню за минуту", "a": "cafe_lena", "p": 0, "c": "app", "soon": false}, {"id": "p13", "t": "Лови баги", "a": "dsaskarov", "p": 0, "c": "game", "soon": false}, {"id": "p14", "t": "Звёздный почтальон", "a": "dsaskarov", "p": 49, "c": "game", "soon": false}, {"id": "p15", "t": "Быстрее нейросети", "a": "dsaskarov", "p": 1, "c": "game", "soon": false}, {"id": "p17", "t": "Озвучка и расшифровка", "a": "dsaskarov", "p": 0, "c": "app", "soon": false}, {"id": "p18", "t": "Пульсар", "a": "dsaskarov", "p": 0, "c": "game", "soon": false}, {"id": "p19", "t": "Жизнь с нуля", "a": "dsaskarov", "p": 0, "c": "game", "soon": false}, {"id": "p20", "t": "Жезл: смена инспектора", "a": "dsaskarov", "p": 0, "c": "game", "soon": false}, {"id": "p21", "t": "Континенты", "a": "dsaskarov", "p": 0, "c": "game", "soon": false}],API="https://functions.yandexcloud.net/d4enbk0c6huhltqsm5av",$=id=>document.getElementById(id);
 const BAD=/(ху[йяеёи]|пизд|бля|[её]б[аоуи]н|муда[кч]|пидо|гандон|шлюх|казино|ставк|букмекер|водк|алкогол|наркот|viagra|casino)/i,LINKRE=/(https?:\/\/|www\.|t\.me\/|\.(ru|com|net|org|рф|io|me)\b)/i,RESV=/dsaskarov|адм[иi]н|admin|модер|moder|иигр|iigr|поддержк|support|команд|официал|official|claude|anthropic/i;
-const handoff="iigry-pubwiz", fresh=()=>({i:0,cat:"app",forG:"",par:"",chg:"",title:"",genre:"",desc:"",demo:"",full:"",price:0,buy:"",mode:"external",wanted:"",proof:"",license:"",intermediate:0,open:false,nick:"",con:"",own:false,pub:false,rules:false,pr:{},ticket:""});
+const handoff="iigry-pubwiz", fresh=()=>({i:0,cat:"app",forG:"",par:"",chg:"",title:"",genre:"",desc:"",demo:"",full:"",upload:null,price:0,buy:"",mode:"external",wanted:"",proof:"",license:"",intermediate:0,open:false,nick:"",con:"",own:false,pub:false,rules:false,pr:{},ticket:""});
 let W=fresh(),K="",ME=null,LB=null;
 function warnDraft(m){$("draftNote").textContent=m}
 function save(){
@@ -181,6 +185,7 @@ function refreshQuote(){
   }
   links.hidden=!(W.mode==="external"&&q.valid&&q.total>0)
 }
+const uploads=window.DSAUpload?.create({api:API,account:IIGRY_ACC,draft:()=>W,user:()=>ME,update:upd,save,busy,price:calculation});
 const S=[
  {t:"Вход",h:"Шаг 1. Войдите на сайт",f:b=>{b.append(el("p","Войдите на сайт, чтобы следить за заявкой и статистикой в личном кабинете.","muted"));
    if(!ME){LB=LB||IIGRY_ACC.login(async()=>{await loadMe();LB=null;draw()});b.append(LB);return}
@@ -198,10 +203,17 @@ const S=[
   c:()=>W.par?[[!!base(),"Основа найдена в каталоге"],[W.chg.trim().length>=5,"Коротко описано, что изменено"]]:[[true,"Оригинальный проект"]]},
  {t:"Описание",h:"Шаг 4. Название и описание",f:b=>{b.append(lab("Название (3–80 знаков)",inp("title",80)),lab("Жанр или назначение",inp("genre",40,"Аркада, головоломка, для бизнеса…")),lab("Описание (20–400 знаков): что это и чем интересно",area("desc",400)))},
   c:()=>{const t=W.title.trim(),d=W.desc.trim(),all=t+" "+W.genre+" "+d;return[[t.length>=3&&t.length<=80&&W.genre.length<=40,"Название 3–80 знаков, жанр до 40"],[d.length>=20&&d.length<=400,"Описание 20–400 знаков ("+d.length+")"],[!LINKRE.test(all),"В названии и описании нет ссылок — для них отдельные поля"],[!BAD.test(all),"Нет мата, рекламы ставок, алкоголя и т. п."],[!PROJ.some(p=>p.t.toLowerCase()===t.toLowerCase()),"Такого названия ещё нет в каталоге"]]}},
- {t:"Демо",h:"Шаг 5. Ссылка на демо",f:b=>{b.append(el("p","Ссылка https://, по которой проект открывается в браузере без установки. Подойдут GitHub Pages, itch.io, «Поделиться» в Claude, свой сайт. Для мода или сервера — страница с описанием, скриншотами и адресом.","muted"));
+ {t:"Демо",h:"Шаг 5. Демо и полная версия",f:b=>{b.append(el("p","Ссылка https://, по которой проект открывается в браузере без установки. Подойдут GitHub Pages, itch.io, «Поделиться» в Claude, свой сайт. Для мода или сервера — страница с описанием, скриншотами и адресом.","muted"));
    b.append(lab("Демо",inp("demo",300,"https://")));const r=el("div",null,"row");const bt=el("button","Проверить ссылку","btn gold");bt.type="button";bt.onclick=()=>probe("demo",W.demo.trim());r.append(bt);b.append(r);
-   b.append(lab("Полная версия или файл — если есть (необязательно)",inp("full",300,"https://")));{const r2=el("div",null,"row"),b2=el("button","Проверить полную версию","btn ghost");b2.type="button";b2.id="probeFull";b2.onclick=()=>probe("full",W.full.trim());r2.append(b2);b.append(r2)}},
-  c:()=>{const d=W.demo.trim(),f=W.full.trim(),out=[[httpsURL(d),"Публичная ссылка на демо начинается с https:// и не длиннее 300 знаков"],[prOk("demo",d),probeText("demo",d)]];if(f)out.push([httpsURL(f)&&prOk("full",f),probeText("full",f)]);return out}},
+   b.append(lab("Ссылка на полную версию (необязательно)",inp("full",300,"https://")));{const r2=el("div",null,"row"),b2=el("button","Проверить полную версию","btn ghost");b2.type="button";b2.id="probeFull";b2.onclick=()=>probe("full",W.full.trim());r2.append(b2);b.append(r2)}
+   if(uploads)uploads.mount(b);
+   else if(W.upload){
+    const remove=el("button","Убрать файл","btn ghost");remove.type="button";
+    remove.onclick=()=>{W.upload=null;W.own=W.pub=W.rules=false;save();draw()};b.append(remove)
+   }},
+  c:()=>{const d=W.demo.trim(),f=W.full.trim(),out=[[httpsURL(d),"Публичная ссылка на демо начинается с https:// и не длиннее 300 знаков"],[prOk("demo",d),probeText("demo",d)]];if(f)out.push([httpsURL(f)&&prOk("full",f),probeText("full",f)]);
+   out.push(...(uploads?.checks()||(W.upload?[[false,"Загрузка недоступна. Обновите страницу или уберите файл и добавьте ссылку."]]:[])));
+   return out}},
  {t:"Цена",h:"Шаг 6. Цена и код",f:b=>{
    const net=W.mode==="net",p=inp(net?"wanted":"price",9,"0,00");
    p.type="number";p.min=0;p.max=100000;p.step="0.01";p.inputMode="decimal";
@@ -212,12 +224,16 @@ const S=[
      b.append(lab("Промежуточных авторов, кроме автора оригинала и вас",count));
    }
    const out=el("p",null,"checks");out.id="quoteBox";out.style.overflowWrap="anywhere";out.setAttribute("aria-live","polite");b.append(out);
-   b.append(el("p",net?"Площадке 10% от итоговой цены. В доработке ещё 10% автору оригинала и 10% на всех промежуточных авторов, если они есть. Округление до копеек. Это расчёт до личных налогов и возможных комиссий сервиса. Продажи с распределением ещё не подключены. Списаний нет.":"Для платного проекта укажите внешнюю оплату. Внешний сервис определяет условия выплат. Здесь списаний и автоматического деления денег нет.","muted"));
+   if(W.upload&&uploads?.free()){
+    p.disabled=true;b.querySelector('[data-field=mode]').disabled=true;
+    b.append(el("p","С загруженным файлом проект будет бесплатным. Для платной версии уберите файл на шаге 5.","muted"))
+   }else b.append(el("p",net?"Площадке 10% от итоговой цены. В доработке ещё 10% автору оригинала и 10% на всех промежуточных авторов, если они есть. Округление до копеек. Это расчёт до личных налогов и возможных комиссий сервиса. Продажи с распределением ещё не подключены. Списаний нет.":"Для платного проекта укажите внешнюю оплату. Внешний сервис определяет условия выплат. Здесь списаний и автоматического деления денег нет.","muted"));
    const a=el("a","Согласовать доли в кабинете →");a.href="kabinet.html#studio";a.target="_blank";a.rel="noopener";b.append(a);
    const fields=el("div");fields.id="payFields";fields.append(lab("Ссылка на вашу оплату",inp("buy",300,"https://")));
    const bt=el("button","Проверить ссылку оплаты","btn gold");bt.type="button";bt.onclick=()=>probe("buy",W.buy.trim());fields.append(bt);b.append(fields);
    b.append(ck("open","Код открыт. Условия использования определяет лицензия."))},
   c:()=>{const q=calculation(),out=[[q.valid,q.valid?"Итоговая цена допустима":q.error]];
+   if(W.upload)out.push([!!uploads?.free(),"С загруженным файлом выберите «Внешняя цена» и 0 ₽ или уберите файл на шаге 5."]);
    if(q.valid&&q.total>0&&W.mode==="external")out.push([httpsURL(W.buy)&&prOk("buy",W.buy.trim()),probeText("buy",W.buy.trim())]);return out}},
  {t:"Автор",h:"Шаг 7. Автор и согласия",f:b=>{b.append(el("p","Автор: «"+(ME?ME.nick:"—")+"» — ответы модераторов смотрите в кабинете.","muted"),lab("Почта для связи — необязательно, видит только админ",inp("con",120,"you@mail.ru")));
    b.append(lab("Публичная HTTPS-ссылка на релиз или исходный проект",inp("proof",300,"https://…")),
@@ -226,7 +242,7 @@ const S=[
    b.append(ck("own","У меня есть право на публикацию. Для доработки указаны авторы предыдущих версий."),ck("pub","Согласен, что ник, название и описание будут опубликованы на сайте"));
    const r=ck("rules","Принимаю условия публикации");const a=el("a"," (прочитать)");a.href="./#terms";a.target="_blank";r.append(a);b.append(r)},
   c:()=>{const c=W.con.trim();return[[!!(ME&&ME.named),"Вы вошли и выбрали ник (шаг 1)"],[!c||/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(c),"Почта указана верно или не указана"],[httpsURL(W.proof),"Есть HTTPS-ссылка на релиз"],[W.license.trim().length>=10&&W.license.length<=240,"Описаны права на публикацию"],[W.own,"Вы заявили о наличии прав на проект"],[W.pub,"Согласие на публикацию ника"],[W.rules,"Условия публикации приняты"]]}},
- {t:"Отправка",h:"Шаг 8. Проверьте и отправьте",f:b=>{const bs=base();const L=[["Тип",{game:"ИИгра",app:"ПрИИложение",mod:"МодИИфикация",server:"Онлайн-сервер или сборка"}[W.cat]+(W.forG?" для «"+W.forG+"»":"")],["Основа",bs?bs.t+" (@"+bs.a+") — "+W.chg:"оригинал"],["Название",W.title],["Жанр",W.genre||"—"],["Описание",W.desc],["Демо",W.demo],["Полная версия",W.full||"—"],["Цена",priceNote(calculation())],["Релиз",W.proof],["Основание прав",W.license],["Код открыт",W.open?"да":"нет"],["Автор",ME?ME.nick:"—"]];
+ {t:"Отправка",h:"Шаг 8. Проверьте и отправьте",f:b=>{const bs=base();const L=[["Тип",{game:"ИИгра",app:"ПрИИложение",mod:"МодИИфикация",server:"Онлайн-сервер или сборка"}[W.cat]+(W.forG?" для «"+W.forG+"»":"")],["Основа",bs?bs.t+" (@"+bs.a+") — "+W.chg:"оригинал"],["Название",W.title],["Жанр",W.genre||"—"],["Описание",W.desc],["Демо",W.demo],["Полная версия",W.upload?(uploads?.describe(W.upload)||"Проверьте файл на шаге 5"):W.full||"—"],["Цена",priceNote(calculation())],["Релиз",W.proof],["Основание прав",W.license],["Код открыт",W.open?"да":"нет"],["Автор",ME?ME.nick:"—"]];
    const d=el("div",null,"checks");d.setAttribute("translate","no");L.forEach(([k,v])=>{const x=el("div",k+": "+v,"i");d.append(x)});b.append(d);b.append(el("p","При отправке может появиться проверка «Я не робот». Дождитесь номера заявки. До публикации команда проверит права, версию и ссылки.","muted"));
    const bt=el("button","Отправить на проверку","btn");bt.type="button";bt.id="send";bt.onclick=send;b.append(bt);b.append(el("p","","muted"))},c:()=>[[true,"Все шаги пройдены"]]},
  {t:"Статус",h:"Шаг 9. Заявка отправлена",f:b=>{b.append(el("p","Номер заявки:","muted"),Object.assign(el("div",W.ticket,"big"),{translate:false}),el("p","Сохраните номер в личных заметках. По нему открываются ответы без входа. Не публикуйте его или ссылку на обращение.","muted"));const st=el("div","Загрузка статуса…","checks");st.id="tst";b.append(st);
@@ -246,7 +262,7 @@ function ck(k,t){const l=el("label",null,"ck"),c=el("input");c.type="checkbox";c
 let chk=null;
 function upd(){
  if(W.i===6)for(const k of ["own","pub","rules"]){const i=document.querySelector('[data-field="'+k+'"]');if(i)i.checked=!!W[k]}
- if($("probeFull"))$("probeFull").disabled=!W.full.trim();if(W.i===5)refreshQuote();const r=S[W.i].c(),ok=r.every(x=>x[0]);chk.innerHTML="";r.forEach(([g,t])=>{if(t)chk.append(el("div",t,/Проверяем/.test(t)?"w":g?"y":"n"))});
+ if($("probeFull"))$("probeFull").disabled=!W.full.trim();if(W.i===4)uploads?.sync();if(W.i===5)refreshQuote();const r=S[W.i].c(),ok=r.every(x=>x[0]);chk.innerHTML="";r.forEach(([g,t])=>{if(t)chk.append(el("div",t,/Проверяем/.test(t)?"w":g?"y":"n"))});
   $("next").disabled=!ok;$("next").hidden=W.i>=S.length-2;$("prev").hidden=W.i===0||W.i===S.length-1;$("reset").hidden=W.i===S.length-1;
   const done=S.slice(0,-1).filter((s,i)=>i<W.i||(i===W.i&&ok)).length;$("bar").style.width=Math.round(done/(S.length-1)*100)+"%";
   [...$("nav").children].forEach((x,i)=>x.className=i===W.i?"cur":i<W.i?"ok":"")}
@@ -255,7 +271,7 @@ const tips=[
  "Игра из Мастерской и своя готовая игра проходят одинаковую проверку. Для приложения укажите платформу в описании.",
  "Выбирайте ближайшую версию. Если её нет в списке, уточните у команды, как добавить основу. Не объявляйте чужую работу оригиналом.",
  "Назовите платформу, задачу и первый шаг. Например, «Таймер для Windows разбивает занятия на 25 минут. Нажмите Старт, чтобы начать отсчёт».",
- "Загрузить файл прямо сюда нельзя. Дайте демо для браузера или страницу с обзором программы. Проверьте адреса без входа. Не добавляйте закрытые файлы, ключи и пароли.",
+ "Дайте демо для браузера или страницу с обзором программы. Проверьте адреса без входа. Не добавляйте закрытые файлы, ключи и пароли.",
  "Для бесплатного проекта оставьте 0. Открытый код отмечайте только при наличии опубликованных исходников. Предварительный расчёт не запускает продажу.",
  "Подойдёт страница релиза с вашим ником и версией. Укажите, что создали сами и по какой лицензии используете чужие материалы.",
  "Пройдитесь по ссылкам в отдельной вкладке. Для правки нажмите номер пройденного шага. Контактная почта в публичную карточку не попадёт.",
@@ -284,9 +300,10 @@ async function send(){const bt=$("send"),msg=bt.nextSibling;if(bt.disabled)retur
     };
     const current=await IIGRY_ACC.call("me");
     if(!current.user?.named||current.user.nick!==ME?.nick||current.user.since!==ME?.since)throw new Error("Проверьте вход и обновите страницу. Отправка остановлена до подтверждения аккаунта.");
-    let pass=window.IIGRY_PASS?await IIGRY_PASS.need():"";checkSession();let r=await fetch(API+"?a=submit",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({kind:"publish",proof:W.proof.trim(),license:W.license.trim(),parent:W.par||"",subj:"Новый проект: "+W.title.trim(),text,contact:W.con.trim(),pass,token:session})});
-    if(r.status===401&&window.IIGRY_PASS){IIGRY_PASS.clear&&IIGRY_PASS.clear();pass=await IIGRY_PASS.need();checkSession();r=await fetch(API+"?a=submit",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({kind:"publish",proof:W.proof.trim(),license:W.license.trim(),parent:W.par||"",subj:"Новый проект: "+W.title.trim(),text,contact:W.con.trim(),pass,token:session})})}
-    const j=await r.json();if(r.status===403&&j.need){if(j.need==="login")IIGRY_ACC.drop();LB=null;await loadMe();W.i=0;save();draw();return}if(!r.ok||!j.id)throw new Error(j.error||"Не получилось отправить");
+    let pass=window.IIGRY_PASS?await IIGRY_PASS.need():"";checkSession();let r=await fetch(API+"?a=submit",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({kind:"publish",uploadId:W.upload?.id||"",proof:W.proof.trim(),license:W.license.trim(),parent:W.par||"",subj:"Новый проект: "+W.title.trim(),text,contact:W.con.trim(),pass,token:session})});
+    if(r.status===401&&window.IIGRY_PASS){IIGRY_PASS.clear&&IIGRY_PASS.clear();pass=await IIGRY_PASS.need();checkSession();r=await fetch(API+"?a=submit",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({kind:"publish",uploadId:W.upload?.id||"",proof:W.proof.trim(),license:W.license.trim(),parent:W.par||"",subj:"Новый проект: "+W.title.trim(),text,contact:W.con.trim(),pass,token:session})})}
+    const j=await r.json();if(r.status===403&&j.need){if(j.need==="login")IIGRY_ACC.drop();LB=null;await loadMe();W.i=0;save();draw();return}if(W.upload&&(r.status===409||r.status===410))throw new Error((j.error||"Не удалось прикрепить файл.")+" Если заявки нет в «Моих проектах», на шаге 5 уберите вложение и загрузите его заново.");
+    if(!r.ok||!j.id)throw new Error(j.error||"Не получилось отправить");
     W.ticket=j.id;W.reviewReady=j.reviewReady;W.workId=j.workId||"";try{const L=JSON.parse(localStorage.getItem("iigry-tickets")||"[]");L.push(j.id);localStorage.setItem("iigry-tickets",JSON.stringify(L.slice(-20)));localStorage.setItem("iigry-nick",ME.nick)}catch(_){}
     save();draw();scrollTo({top:0,behavior:"smooth"})}catch(e){msg.textContent=e.message;bt.disabled=false}finally{busy(false)}}
 async function poll(){const box=$("tst");if(!box)return;try{const r=await fetch(API+"?a=ticket&id="+encodeURIComponent(W.ticket)),j=await r.json();box.innerHTML="";

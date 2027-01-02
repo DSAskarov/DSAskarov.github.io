@@ -193,7 +193,7 @@ h2.fold .dot{width:10px;height:10px;border-radius:50%;background:#E7BD52;box-sha
 <header><span>прИИложения · ИИгры</span><span>Руководство администратора</span></header>
 <div>
 <h2 id="ag-review">Как проверить заявку</h2>
-<p class="ag-lead">Сначала проверьте автора и конкретную версию проекта. После выпуска карточки привяжите её к автору и только тогда закройте заявку.</p>
+<p class="ag-lead">Сверьте автора и конкретную версию. При выпуске сервер свяжет карточку с автором и переведёт заявку в «Принятые».</p>
 </div>
 <div class="ag-step">
 <span class="ag-n">1</span>
@@ -227,7 +227,7 @@ h2.fold .dot{width:10px;height:10px;border-radius:50%;background:#E7BD52;box-sha
 <section class="ag-sheet" aria-labelledby="ag-publish">
 <header><span>прИИложения · ИИгры</span><span>Руководство администратора</span></header>
 <div><h2 id="ag-publish">Как выпустить карточку</h2>
-<p class="ag-lead">Помощник готовит бесплатные проекты. Каталог публикуется через GitHub. Кнопка «Принять» меняет только статус заявки.</p></div>
+<p class="ag-lead">Выпуск бесплатной работы доступен администратору прямо в панели. Платные версии проходят отдельное согласование.</p></div>
 <div class="ag-step">
 <span class="ag-n">4</span>
 <div><h3>Проверьте данные для посетителей</h3>
@@ -250,45 +250,45 @@ h2.fold .dot{width:10px;height:10px;border-radius:50%;background:#E7BD52;box-sha
 </div>
 <div class="ag-step">
 <span class="ag-n">6</span>
-<div><h3>Сохраните каталог на GitHub</h3>
-<p>Нажмите <strong>«Скопировать каталог»</strong>, затем <strong>«Открыть файл на GitHub»</strong>. Проверьте ветку <code>main</code> и файл <code>community.json</code>. Откройте редактирование карандашом. Замените содержимое файла скопированным JSON целиком.</p>
-<p>Откройте сравнение изменений. Убедитесь, что добавляется только нужная запись. Если коллега успел изменить каталог, отмените правку, обновите данные и подготовьте каталог заново. Когда всё совпадает, нажмите <strong>Commit changes</strong>, опишите выпуск и подтвердите сохранение.</p></div>
+<div><h3>Опубликуйте проект</h3>
+<p>Если есть файл, до предпросмотра выберите «Скачать для проверки». Сверьте SHA-256 с отчётом и проверьте содержимое в изоляции. Суффикс <code>.quarantine</code> напоминает об осторожности. Отметьте разрешение на выпуск файла. Внешнюю ссылку разрешайте отдельно.</p>
+<p>В предпросмотре сверьте название, автора, описание и адреса. Нажмите <strong>«Опубликовать»</strong> и подтвердите решение. При ошибке связи сначала обновите очередь и каталог, чтобы исключить повторный выпуск.</p></div>
 </div>
-<aside class="ag-note"><h3>Как защитить работу коллеги</h3><p>Перед заменой сохраните копию файла и сверьте версию с последней на GitHub. Одна ошибка в JSON может остановить загрузку всего каталога сообщества.</p></aside>
+<aside class="ag-note"><h3>Если коллега изменил заявку</h3><p>Обновите список и сверяйте новую версию с начала. Сохранённый предпросмотр после изменений может стать недействительным.</p></aside>
 <footer><span>02 · Подготовка и выпуск</span><span>2 / 3</span></footer>
 </section>
 <section class="ag-sheet" aria-labelledby="ag-finish">
 <header><span>прИИложения · ИИгры</span><span>Руководство администратора</span></header>
 <div><h2 id="ag-finish">Как проверить результат</h2>
-<p class="ag-lead">Сначала убедитесь, что карточка видна обычному посетителю. Затем свяжите её с аккаунтом и проверьте, что автор указан правильно.</p></div>
+<p class="ag-lead">Сначала убедитесь, что карточка видна обычному посетителю. Затем проверьте, что она связана с нужным аккаунтом и автор указан правильно.</p></div>
 <div class="ag-step">
 <span class="ag-n">7</span>
 <div><h3>Откройте опубликованную страницу без входа</h3>
-<p>Дождитесь успешного выпуска GitHub Pages в разделе Actions. Откройте каталог в приватном окне и найдите проект по названию. Для прямой ссылки замените в примере <code>c-mayak</code> на ID вашей карточки.</p>
+<p>Откройте каталог в приватном окне и найдите проект по названию. Для прямой ссылки замените в примере <code>c-mayak</code> на ID вашей карточки.</p>
 <p><code>https://dsaskarov.github.io/?project=c-mayak#catalog</code></p>
 <div class="ag-columns">
 <div><h3>На телефоне</h3><p>Проверьте портретный режим. Текст помещается, кнопки доступны пальцем, страница прокручивается. Демо реагирует на касания, если это заявлено.</p></div>
 <div><h3>На компьютере</h3><p>Проверьте переход по прямой ссылке, управление мышью и клавиатурой. Убедитесь, что открывается нужное демо или скачивается заявленная версия.</p></div>
 </div>
-<p>Если карточка пропала или ведёт к другому проекту, оставьте заявку в работе. Сверьте ID и последнюю версию файла на GitHub.</p></div>
+<p>В случае ошибки найдите работу в блоке «Выпущенные проекты» и выберите «Снять». Проверьте прежнюю ссылку и доступ к файлу.</p></div>
 </div>
 <div class="ag-step">
 <span class="ag-n">8</span>
-<div><h3>Привяжите карточку и завершите заявку</h3>
-<p>В разделе «Заявки» найдите исходную запись по нику и коду. Вставьте только ID вида <code>c-mayak</code> в «ID карточки в каталоге (для статистики автора)». Перед нажатием <strong>«Привязать к карточке»</strong> сверьте ID ещё раз. Обычной смены привязки в панели нет.</p>
-<p>Нажмите «Обновить» и проверьте ID в заявке. Откройте карточку повторно и перейдите в профиль автора. Затем выберите <strong>«Принять»</strong> в очереди либо <strong>«Ответить и закрыть»</strong> во входящих, если хотите передать ссылку. Проверьте статус в «Принятые».</p></div>
+<div><h3>Проверьте результат и доступ автора</h3>
+<p>В «Заявках» выберите «Принятые». Сверьте ID и ник, откройте карточку и профиль автора. Дополнительно нажимать «Принять» или вручную вводить привязку не требуется.</p>
+<p>Для вложения проверьте размер и контрольную сумму на странице загрузки. Убедитесь, что кнопка скачивания открывает именно проверенную версию. Совпадение суммы подтверждает целостность, но не гарантирует безопасность.</p></div>
 </div>
 <aside class="ag-note ag-attention">
 <h3>Какие действия уведомляют автора</h3>
-<p>Ответ, смена статуса и привязка могут отправить уведомление в Telegram или на привязанную почту. Для тихой сверки используйте «Обновить». Текст ответа сохранится в истории обращения, комментарий к решению туда не попадёт. Владелец заявки увидит ответ в кабинете по ссылке «Статус и ответы →».</p>
+<p>Ручная смена статуса или ответ могут отправить уведомление. Автоматический выпуск записывает решение в кабинете без отдельного сообщения от вашего имени. Если требуется пояснение, используйте ответ во входящих.</p>
 </aside>
 <div class="ag-columns">
-<div><h3>Обновление</h3><p>Проверьте новый релиз отдельно. Измените только его запись в <code>community.json</code>, сохранив прежний ID. Повторите проверку на обоих устройствах.</p></div>
-<div><h3>Откат</h3><p>Верните предыдущую запись из истории файла. Первую публикацию можно убрать, если от неё не зависят доработки. Сохраните правку и проверьте каталог снова.</p></div>
+<div><h3>Новая версия</h3><p>Проверьте её отдельной заявкой. Автоматической замены файла нет. Для доработки укажите основу и изменения.</p></div>
+<div><h3>Возврат</h3><p>«Снять» скрывает и зависимые версии. Копии, уже скачанные посетителями, останутся у них. После повторной проверки выберите «Вернуть» сначала для основы.</p></div>
 </div>
 <footer><span>03 · Проверка и сопровождение</span><span>3 / 3</span></footer>
 </section>
-</article></details><div class="row"><select id="qkind"></select><select id="qst"><option value="">Все статусы</option><option value="new">Новые</option><option value="work">В работе</option><option value="ok">Принятые</option><option value="no">Отклонённые</option></select><button id="rq">Обновить</button></div>
+</article></details><div id="catalogManager"></div><div class="row"><select id="qkind"></select><select id="qst"><option value="">Все статусы</option><option value="new">Новые</option><option value="work">В работе</option><option value="ok">Принятые</option><option value="no">Отклонённые</option></select><button id="rq">Обновить</button></div>
 <p class="muted">Откройте заявку, напишите короткий комментарий и выберите решение. Контакты заявителей видит только админ — это персональные данные.</p><div class="list" id="queue"></div></section>
 <section class="card" id="secMsgs"><h2>Сообщения</h2><div class="row"><select id="room"><option value="live">Живой чат</option><option value="talk-site">Обсуждения: сайт</option><option value="talk-industry">Обсуждения: индустрия</option><option value="talk-wishes">Обсуждения: пожелания</option></select>
 <select id="days"><option value="1">Бан на 1 день</option><option value="7">Бан на 7 дней</option><option value="30">Бан на 30 дней</option></select><button id="rl">Обновить</button></div>
@@ -323,6 +323,8 @@ async function login(k,viaAcc){K=k;try{if(!/^ms\./.test(K)){const t=await call({
     }
     $("login").hidden=true;$("app").hidden=false;$("secMsgs").hidden=!can("del");$("secScores").hidden=!can("score");$("adm").hidden=!can("mods");$("addBox").hidden=!can("team");$("unban").hidden=!can("unban");
     [...$("days").options].forEach(o=>{o.hidden=o.disabled=+o.value>j.ban});$("days").hidden=!can("ban");
+    $("catalogManager").replaceChildren();
+    if(ROLE==="admin"&&window.DSAPublish?.manage)DSAPublish.manage($("catalogManager"),call,loadQ);
     $("publicationManual").hidden=!can("q:publish");const ks=Object.keys(KIND).filter(k=>can("q:"+k));$("secQ").hidden=!ks.length;$("qkind").innerHTML="";ks.forEach(k=>{const o=el("option",KIND[k]);o.value=k;$("qkind").append(o)});if(ks.length)loadQ();
     $("mrole").innerHTML="";$("roleHelp").innerHTML="";Object.entries(j.roles||{}).forEach(([k,t])=>{const o=el("option",t);o.value=k;$("mrole").append(o);const li=el("li");li.append(el("b",t)," — "+(RHELP[k]||""));$("roleHelp").append(li)});{const li=el("li");li.append(el("b","Админ")," — "+RHELP.admin);$("roleHelp").append(li)}
     $("secAll").hidden=!["del","q:publish","q:complaint","q:idea","q:resume"].some(can);if(!$("secAll").hidden)loadAll();
@@ -361,24 +363,13 @@ async function loadQ(){const box=$("queue");box.textContent="Загрузка…
       if(x.acc.pid){
        const show=el("a","Открыть карточку ↗");show.target="_blank";show.rel="noopener noreferrer";show.href="./?project="+encodeURIComponent(x.acc.pid)+"#catalog";
        pi.readOnly=true;pr.append(pi,show)
-      }else{
-       pr.append(pi,btn("Привязать к карточке","",async()=>{
-        try{
-         const pid=pi.value.trim();
-         const pool=pid.startsWith("c-")?DSACommunity.check(await DSACommunity.read(),publicationBase):publicationBase;
-         const published=pool.find(p=>p.id===pid);
-         if(!published||published.a!==x.acc.nick)throw Error("Проверьте опубликованный ID и ник автора в каталоге.");
-         if(!confirm("Привязать «"+published.t+"» ("+pid+") к @"+published.a+"? Автор может получить уведомление. Для смены привязки потребуется отдельная проверка."))return;
-         await call({op:"setpid",id:x.id,pid});loadQ();loadLog()
-        }catch(e){alert(e.message)}
-       }))
       }
       pr.style.marginTop="6px";tx.append(pr);
-      if(ROLE==="admin"&&window.DSAPublish)DSAPublish.prepare(tx,x,call,publicationBase,pi)
+      if(ROLE==="admin"&&window.DSAPublish)DSAPublish.prepare(tx,x,call,publicationBase,pi,loadQ)
     }
     else if($("qkind").value==="publish")tx.append(el("div","Заявка без аккаунта (отправлена до регистрации авторов) — свяжитесь по контакту.","muted"));
     const note=el("input");note.placeholder="Комментарий к решению";note.maxLength=500;note.style.width="100%";note.style.marginTop="6px";tx.append(note);
-    const row=el("div",null,"row");row.style.marginTop="6px";[["work","В работу",""],["ok","Принять","main"],["no","Отклонить","red"]].forEach(([st,t,c])=>row.append(btn(t,c,async()=>{try{if(st==="ok"&&x.acc&&!x.acc.pid)throw Error("Сначала выпустите карточку и привяжите её ID.");await call({op:"qset",id:x.id,st,note:note.value.trim()});loadQ();loadLog()}catch(e){alert(e.message)}})));tx.append(row);
+    const row=el("div",null,"row");row.style.marginTop="6px";[["work","В работу",""],["ok","Принять","main"],["no","Отклонить","red"]].filter(([st])=>!x.acc||(!x.acc.pid&&st!=="ok")).forEach(([st,t,c])=>row.append(btn(t,c,async()=>{try{if(st==="ok"&&x.acc&&!x.acc.pid)throw Error("Сначала выпустите карточку и привяжите её ID.");await call({op:"qset",id:x.id,st,note:note.value.trim()});loadQ();loadLog()}catch(e){alert(e.message)}})));tx.append(row);
     it.append(tx);box.append(it)});if(!box.children.length)box.textContent="Заявок нет."}
 $("rq").onclick=loadQ;$("qkind").onchange=loadQ;$("qst").onchange=loadQ;
 let AS=[];

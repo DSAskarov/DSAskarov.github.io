@@ -1299,7 +1299,9 @@ const qUrl=u=>/^https:/i.test(u)?u:u+(u.includes("?")?"&":"?")+"quality="+Q;
 function qualityHtml(){return `<div class="fgroup"><span>Качество демо</span><div class="seg">${Object.entries(QL).map(([k,v])=>`<button type="button" data-q="${k}" aria-pressed="${Q===k}">${v}</button>`).join("")}</div></div><p class="hint" style="margin-top:-6px">Тормозит — выберите «Низкое»: картинка проще, игра быстрее.</p>`}
 function owned(g){const p=prodOf(g);if(!p)return false;try{const l=JSON.parse(localStorage.getItem("iigry-lic-"+p)||"null");return !!(l&&l.lic)}catch(_){return false}}
 function demoBtn(g){const u=safe(g.demoUrl),lb=g.community&&["mod","server"].includes(g.c)?"Открыть страницу":owned(g)?(g.c==="app"?"Открыть полную версию":"▶ Играть — полная версия"):g.p?(g.c==="app"?"Попробовать демо":"Играть демо"):(g.c==="app"?"Открыть приложение":"Играть");return u?`<a class="btn" data-demo data-base="${esc(u)}" href="${esc(qUrl(u))}" target="_blank" rel="noopener">${lb}</a>`:'<button class="btn" data-a="demo">Играть демо</button>'}
-function dlBtn(g){const u=safe(g.dlUrl);return u?`<a class="btn green" data-dl="${esc(g.id)}" data-author="${esc(g.a||"")}" href="${esc(u)}" target="_blank" rel="noopener">Скачать</a>`:'<button class="btn green" data-a="dl">Скачать</button>'}
+function dlBtn(g){
+ if(g.community&&g.dlUrl==="https://dsaskarov.github.io/download.html#"+g.id)return `<a class="btn green" href="./download.html#`+esc(g.id)+`" target="_blank" rel="noopener noreferrer">Скачать</a>`;
+ const u=safe(g.dlUrl);return u?`<a class="btn green" data-dl="${esc(g.id)}" data-author="${esc(g.a||"")}" href="${esc(u)}" target="_blank" rel="noopener">Скачать</a>`:'<button class="btn green" data-a="dl">Скачать</button>'}
 function tipBtn(x){
   // The owner's pre-existing Boosty links remain available. Other creators use reviewed support links below.
   const owner=["p13","p14","p15"].includes(String(x.id))&&x.a==="dsaskarov"&&x.tipUrl==="https://boosty.to/dsaskarov";

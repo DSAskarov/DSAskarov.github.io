@@ -955,6 +955,10 @@ async function studioAttach(id,o,pid){
  authorCheck(c&&!studioModel(s,await q("SELECT uid, nick FROM users;"),Date.now()).summary(c.uid,c.pid).blocked,
    "Сначала подтвердите работу в разделе авторов и разрешите споры.",409);
  if(c.pid===pid)return;
+ moveClaim(s,id,o,c,pid);
+ await studioCommit(raw,s)
+}
+function moveClaim(s,id,o,c,pid){
  authorCheck(!o.pid&&c.pid===studioCode(id)&&!pid.startsWith("new-"),"Уже привязанная работа требует отдельной проверки.",409);
  authorCheck(!s.claims.some(x=>x.pid===pid||x.parent===pid&&x.status==="verified"),"Этот ID уже занят. Проверьте проект.",409);
  const old=c.pid;
@@ -966,7 +970,6 @@ async function studioAttach(id,o,pid){
   if(d.pid===old)d.pid=pid;
   for(const x of d.parts)if(x.pid===old)x.pid=pid
  }
- await studioCommit(raw,s)
 }
 async function studioForget(id){
  const {raw,s}=await studioRead();
@@ -1081,6 +1084,359 @@ async function voiceAccess(b,u,origin,ip){
  return send(200,{access:false,pending:true,created:true,url,price:voicePrice})
 }
 
+// Publishing pilot. Only verified releases have a public download route.
+const partBytes=393216,maxPackage=16*1024*1024,capacity=128*1024*1024,bookKey="dsa:packages:1",dayMs=86400000;
+const shaOf=data=>crypto.createHash("sha256").update(data).digest("hex");
+const noPublicFile="Эта версия недоступна для скачивания.";
+async function responseOf(origin,operation){
+ try{return reply(200,await operation(),origin)}
+ catch(e){return reply(e.authorStatus||503,{error:e.authorStatus?e.message:"Не удалось завершить операцию. Обновите данные и повторите позже."},origin)}
+}
+// Keep package storage independent of cold starts and of ordinary sign-in.
+let partsReady;
+async function prepareParts(){
+ if(!partsReady)partsReady=driver.tableClient.withSession(async session=>{
+  const table="projectparts";
+  try{await session.describeTable(table)}catch{
+   const schema=new TableDescription().withColumn(new Column("id",Types.optional(Types.UTF8)))
+    .withColumn(new Column("part",Types.optional(Types.UINT64)))
+    .withColumn(new Column("digest",Types.optional(Types.UTF8)))
+    .withColumn(new Column("payload",Types.optional(Types.UTF8))).withPrimaryKeys("id","part");
+   try{await session.createTable(table,schema)}catch{await session.describeTable(table)}
+  }
+ }).catch(e=>{partsReady=null;throw e});
+ return partsReady
+}
+async function bookRead(){
+ const raw=await cfgGet(bookKey),all=raw?JSON.parse(raw):[];
+ if(!Array.isArray(all))throw Error("Invalid inventory");
+ return {raw,all}
+}
+async function bookWrite(book){
+ const data=JSON.stringify(book.all),p={$key:u8(bookKey),$data:u8(data)};
+ const head="DECLARE $key AS Utf8; DECLARE $data AS Utf8; ";
+ if(book.raw&&book.protect){
+  await q(head+'DECLARE $old AS Utf8; DECLARE $sk AS Utf8; DECLARE $studio AS Utf8; UPDATE cfg SET v=$data WHERE k=$key AND v=$old AND $sk IN (SELECT k FROM cfg WHERE k=$sk AND v=$studio);',
+   {...p,$old:u8(book.raw),$sk:u8(studioKey),$studio:u8(book.protect)});
+  delete book.protect
+ }else if(book.raw)await q(head+"DECLARE $old AS Utf8; UPDATE cfg SET v=$data WHERE k=$key AND v=$old;",{...p,$old:u8(book.raw)});
+ else try{await q(head+"INSERT INTO cfg (k,v) VALUES ($key,$data);",p)}catch{ /* verify concurrent insert */ }
+ authorCheck((await cfgGet(bookKey))===data,"Список файлов изменился. Повторите операцию.",409);
+ book.raw=data
+}
+const inventorySize=book=>book.all.reduce((sum,p)=>sum+p.size,0);
+const fileInfo=({ext,sha256,size})=>({ext,sha256,size});
+const uploadMatch=(p,x)=>!!(x&&p&&x.id===p.id&&x.sha256===p.sha256&&x.size===p.size);
+async function listParts(p){
+ return (await q("DECLARE $id AS Utf8; SELECT part FROM projectparts WHERE id=$id;",{$id:u8(p.id)})).map(r=>num(r.part))
+}
+async function readPart(p,part){
+ authorCheck(p&&Number.isSafeInteger(part)&&part>=0&&part<p.parts,"Неизвестная часть файла.",400);
+ const row=(await q("DECLARE $id AS Utf8; DECLARE $part AS Uint64; SELECT payload,digest FROM projectparts WHERE id=$id AND part=$part;",{$id:u8(p.id),$part:u64(part)}))[0];
+ authorCheck(row&&shaOf(row.payload)===row.digest&&Buffer.byteLength(row.payload,"base64")===Math.min(partBytes,p.size-part*partBytes),"Не удалось проверить сохранённую часть файла.",503);
+ return {data:row.payload}
+}
+async function removeExpired(book,now,dismissed=new Set()){
+ // Mark first. Parts require the same inventory revision to prevent late writes.
+ let expired=book.all.filter(p=>p.deleting||(!p.ticket&&p.expiresAt<=now)||dismissed.has(p.ticket)).slice(0,4);
+ if(!expired.length)return;
+ for(const p of expired)p.deleting=true;
+ await bookWrite(book);
+ for(const p of expired)await q("DECLARE $id AS Utf8; DELETE FROM projectparts WHERE id=$id;",{$id:u8(p.id)});
+ book.all=book.all.filter(p=>!expired.includes(p));await bookWrite(book)
+}
+async function packageAction(b,u){
+ authorCheck(!/^Автор-/.test(u.nick),"Сначала сохраните постоянный ник в кабинете.",403);
+ const now=Date.now(),book=await bookRead();
+ if(b.step==="begin"){
+  const {size,sha256,ext}=b;
+  authorCheck(["zip","apk","exe"].includes(ext)&&Number.isSafeInteger(size)&&size>0&&size<=maxPackage&&typeof sha256==="string"&&/^[a-f0-9]{64}$/.test(sha256),"Выберите ZIP, APK или EXE до 16 МиБ.");
+  await prepareParts();await removeExpired(book,now);
+  let p=book.all.find(x=>x.uid===u.uid&&x.sha256===sha256&&x.ext===ext&&x.size===size&&!x.ticket&&!x.deleting&&x.expiresAt>now);
+  if(!p){
+   const active=book.all.filter(x=>x.uid===u.uid);
+   authorCheck(active.filter(x=>x.created>now-dayMs).length<3&&active.filter(x=>!x.ticket).length<2,"Лимит загрузок на сегодня исчерпан. Используйте публичную ссылку.",429);
+   authorCheck(inventorySize(book)+size<=capacity&&book.all.length<300,"Хранилище заполнено. Пока можно подать публичную ссылку.",409);
+   p={id:crypto.randomBytes(16).toString("hex"),uid:u.uid,ext,size,sha256,created:now,expiresAt:now+dayMs,ready:false,parts:Math.ceil(size/partBytes)};
+   book.all.push(p);await bookWrite(book)
+  }
+  return {ok:true,id:p.id,partSize:partBytes,parts:p.parts,ready:p.ready,expiresAt:p.expiresAt,received:await listParts(p)}
+ }
+ const p=book.all.find(x=>x.id===b.id&&x.uid===u.uid&&!x.ticket&&!x.deleting&&x.expiresAt>now);
+ authorCheck(p,"Загрузка недоступна. Выберите файл заново.",410);
+ if(b.step==="finish"){
+  const parts=new Set(await listParts(p));
+  authorCheck(parts.size===p.parts&&Array.from({length:p.parts},(_,i)=>parts.has(i)).every(Boolean),"Загрузите все части файла.",409);
+  if(!p.ready){p.ready=true;await bookWrite(book)}
+  return {ok:true,ready:true}
+ }
+ const {part,data}=b;
+ authorCheck(b.step==="part"&&!p.ready&&Number.isSafeInteger(part)&&part>=0&&part<p.parts,"Некорректная часть файла.",409);
+ const length=Math.min(partBytes,p.size-part*partBytes);
+ authorCheck(typeof data==="string"&&data.length===4*Math.ceil(length/3),"Проверьте размер части файла.");
+ const buf=Buffer.from(data,"base64");
+ authorCheck(buf.length===length&&buf.toString("base64")===data,"Повреждённые данные.");
+ if(part===0)authorCheck(p.ext==="exe"?buf[0]===77&&buf[1]===90:buf.readUInt8(0)===80&&buf[1]===75&&[3,5,7].includes(buf[2])&&buf[3]===buf[2]+1,"Содержимое не совпадает с расширением.");
+ const digest=shaOf(data),params={$id:u8(p.id),$part:u64(part)};
+ // First write wins. A retry is only accepted for exactly the same bytes.
+ try{await q(`DECLARE $id AS Utf8; DECLARE $part AS Uint64; DECLARE $hash AS Utf8; DECLARE $data AS Utf8;
+ DECLARE $key AS Utf8; DECLARE $old AS Utf8;
+ INSERT INTO projectparts (id,part,digest,payload)
+ SELECT $id AS id,$part AS part,$hash AS digest,$data AS payload FROM cfg WHERE k=$key AND v=$old;`,
+ {...params,$hash:u8(digest),$data:u8(data),$key:u8(bookKey),$old:u8(book.raw)})}catch{/* resolve ambiguous timeouts by reading back */}
+ const row=(await q("DECLARE $id AS Utf8; DECLARE $part AS Uint64; SELECT digest FROM projectparts WHERE id=$id AND part=$part;",params))[0];
+ authorCheck(row?.digest===digest,"Часть не подтверждена. Повторите загрузку.",409);
+ return {ok:true}
+}
+async function attachPackage(b,u,ticket,text){
+ authorCheck(u&&singleLine(text,"Цена")==="Бесплатно"&&!/^Полная версия:/m.test(text),"Файл можно приложить только к бесплатной заявке без ссылки на полную версию.");
+ const book=await bookRead(),p=book.all.find(x=>x.id===b.uploadId&&x.uid===u.uid&&x.ready&&!x.deleting&&!x.ticket&&x.expiresAt>Date.now());
+ authorCheck(p,"Файл уже отправлен или срок хранения истёк. Проверьте раздел «Мои проекты».",409);
+ p.ticket=ticket;return {p,book}
+}
+async function submitPackage(item,values){
+ // The ticket, ownership and one-time reservation are committed together.
+ const {book,p}=item,next=JSON.stringify(book.all);
+ await q(`DECLARE $id AS Utf8; DECLARE $s AS Utf8; DECLARE $t AS Utf8; DECLARE $c AS Utf8; DECLARE $ts AS Uint64; DECLARE $u AS Utf8;
+ DECLARE $key AS Utf8; DECLARE $raw AS Utf8; DECLARE $val AS Utf8;
+ $gate = (SELECT k FROM cfg WHERE k=$key AND v=$raw);
+ UPDATE cfg ON SELECT k,$val AS v FROM $gate;
+ INSERT INTO inbox (id,kind,subj,text,contact,st,who,note,ts)
+ SELECT $id AS id,"publish"u AS kind,$s AS subj,$t AS text,$c AS contact,"new"u AS st,""u AS who,""u AS note,$ts AS ts FROM $gate;
+ INSERT INTO own (id,uid,pid,title,ts) SELECT $id AS id,$u AS uid,""u AS pid,$s AS title,$ts AS ts FROM $gate;`,
+ {...values,$id:u8(p.ticket),$key:u8(bookKey),$raw:u8(book.raw),$val:u8(next)});
+ authorCheck((await bookRead()).all.some(x=>x.id===p.id&&x.ticket===p.ticket),"Загрузка изменилась, проверьте свои заявки.",409)
+}
+async function queueUploads(rows){
+ const book=await bookRead();
+ const now=Date.now(),dismissed=new Set();
+ const old=book.all.filter(p=>p.ticket&&p.created<now-7*dayMs);
+ if(old.length){
+  const declined=await q('SELECT i.id AS id FROM inbox AS i INNER JOIN own AS o ON i.id=o.id WHERE i.kind="publish"u AND i.st="no"u AND o.pid=""u LIMIT 1000;');
+  const state=await studioRead();book.protect=state.raw;
+  const published=new Set((state.s.releases||[]).map(r=>r.ticket));
+  for(const p of old)if(!published.has(p.ticket)&&declined.some(r=>r.id===p.ticket))dismissed.add(p.ticket)
+ }
+ await removeExpired(book,now,dismissed);
+ const items=[];
+ for(const x of rows){
+  const p=book.all.find(f=>f.ticket===x.id);
+  if(p&&(p.deleting||p.retryAfter>Date.now()))continue;
+  const urls=[...new Set((String(x.text).match(/https:\/\/[^\s"'<>]+/g)||[]))].slice(0,5);
+  items.push({id:x.id,subj:x.subj,urls,...(p?{upload:{...fileInfo(p),id:p.id,parts:p.parts}}:{})});
+  if(items.length>=10)break
+ }
+ return {items}
+}
+async function forScanner(b){
+ const p=(await bookRead()).all.find(x=>x.ticket&&x.ticket===b.id&&x.id===b.upload&&x.ready&&!x.deleting);
+ authorCheck(p,"Файл недоступен.",404);
+ return readPart(p,b.part)
+}
+async function parseScan(b,id){
+ const book=await bookRead(),p=book.all.find(x=>x.ticket===id),v=b.upload;
+ const result={lines:Array.isArray(b.res?.lines)?b.res.lines.slice(0,25).map(x=>String(x).slice(0,220)):[],run:String(b.res?.run||"").slice(0,300)};
+ let verdict=["ok","warn","bad"].includes(b.verdict)?b.verdict:"warn";
+ if(p||v){
+  authorCheck(p&&!p.deleting&&p.ready&&uploadMatch(p,v)&&["clean","error","bad"].includes(v.scan),"Файл и проверка не совпадают.",409);
+  if(v.scan==="error"&&verdict!=="bad"){
+   p.failures=(p.failures||0)+1;p.retryAfter=Date.now()+Math.min(6*3600e3,p.failures*1200e3);
+   await bookWrite(book);return null
+  }
+  result.lines.unshift("SHA-256 · "+p.sha256);
+  result.upload={id:p.id,size:p.size,sha256:p.sha256,scan:v.scan};
+  verdict=v.scan==="bad"||verdict==="bad"?"bad":"warn"
+ }
+ return {verdict,res:JSON.stringify(result)}
+}
+
+// Release catalogue. The shared validator deliberately rejects extra fields.
+const releaseBase=[{"id": "p01", "t": "Кот на орбите", "c": "game", "p": 0, "a": "pixel_ira"}, {"id": "p05", "t": "Ферма слов", "c": "game", "p": 0, "a": "tanya_words"}, {"id": "p08", "t": "Оригами-блоки", "c": "game", "p": 0, "a": "origami_bot"}, {"id": "p09", "t": "Меню за минуту", "c": "app", "p": 0, "a": "cafe_lena"}, {"id": "p13", "t": "Лови баги", "c": "game", "p": 0, "a": "dsaskarov"}, {"id": "p14", "t": "Звёздный почтальон", "c": "game", "p": 49, "a": "dsaskarov"}, {"id": "p15", "t": "Быстрее нейросети", "c": "game", "p": 1, "a": "dsaskarov"}, {"id": "p17", "t": "Озвучка и расшифровка", "c": "app", "p": 0, "a": "dsaskarov"}, {"id": "p18", "t": "Пульсар", "c": "game", "p": 0, "a": "dsaskarov"}, {"id": "p19", "t": "Жизнь с нуля", "c": "game", "p": 0, "a": "dsaskarov"}, {"id": "p20", "t": "Жезл: смена инспектора", "c": "game", "p": 0, "a": "dsaskarov"}, {"id": "p21", "t": "Континенты", "c": "game", "p": 0, "a": "dsaskarov"}];
+const validateCards=(()=>{
+const keys=["id","a","c","t","d","g","demoUrl","dlUrl","par","chg"];
+const bad=/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069<>]/;
+function requireOK(ok,msg){if(!ok)throw Error(msg)}
+function publicLink(value){
+ if(typeof value!=="string"||!/^https:\/\/[^\s"'<>\\`]+$/i.test(value)||value.length>300)return false;
+ try{
+  const u=new URL(value);
+  if(u.username||u.password||u.port||!u.hostname.includes(".")||/(\.local|\.localhost|\.[0-9]+)\.?$/i.test(u.hostname))return false;
+  if(/\/otvet\.html$/i.test(u.pathname)||/\/mod\.html$/i.test(u.pathname))return false;
+  for(const key of u.searchParams.keys())if(/token|signature|secret|password|api[-_]?key|session|auth|ticket|^code$|^key$/i.test(key))return false;
+  return !/(token|password|secret|ticket|signature|session)=/i.test(decodeURIComponent(u.hash))
+ }catch{return false}
+}
+function check(data,base=[]){
+ requireOK(data?.version===1&&Array.isArray(data.projects)&&data.projects.length<=1000&&Object.keys(data).length===2,"Неверный формат community.json. Проверьте версию и список проектов.");
+ const catalog=new Map(base.map(g=>[g.id,g])),titles=new Set(base.map(g=>g.t.toLowerCase()));
+ return data.projects.map((p,n)=>{
+  const requireField=(ok,msg)=>requireOK(ok,"Карточка "+(n+1)+". "+msg);
+  requireField(p&&Object.keys(p).length===keys.length&&keys.every(k=>Object.hasOwn(p,k)&&typeof p[k]==="string"&&p[k]===p[k].trim()&&!bad.test(p[k])),"Допустимы только публичные поля. Уберите переносы строк, угловые скобки и лишние пробелы.");
+  requireField(/^c-[a-z0-9][a-z0-9_-]{0,37}$/.test(p.id)&&!catalog.has(p.id),"Нужен уникальный ID c-… до 40 знаков. Используйте строчные латинские буквы и цифры, дефис или подчёркивание.");
+  requireField(["app","game","mod","server"].includes(p.c),"Неизвестный тип проекта.");
+  requireField(p.t.length>=3&&p.t.length<=80&&!titles.has(p.t.toLowerCase()),"Выберите уникальное название длиной 3–80 знаков.");
+  requireField(p.d.length>=20&&p.d.length<=400&&p.g.length<=60&&(!["mod","server"].includes(p.c)||p.g.length>=2),"Проверьте описание (20–400 знаков) и жанр или название игры.");
+  requireField(p.a.length>=2&&p.a.length<=30&&!/^Автор-/i.test(p.a),"Проверьте ник автора.");
+  requireField(![p.t,p.d,p.a,p.g,p.chg].some(v=>/https?:|www\.|[\w.+-]+@[\w.-]+\.|(?:^|\s)new-[\da-f]{20}/i.test(v)),"Не добавляйте контакты, коды и ссылки в описание, название или ник.");
+  requireField(publicLink(p.demoUrl)&&(!p.dlUrl||publicLink(p.dlUrl)),"Нужна публичная HTTPS-ссылка до 300 знаков без пароля и временного доступа.");
+  const parent=catalog.get(p.par);
+  requireField(p.par?parent&&!parent.p&&!parent.soon&&p.chg.length>=5&&p.chg.length<=140:!p.chg,"Основа должна быть опубликована раньше и доступна бесплатно. Укажите изменения только для доработки.");
+  let node=parent,depth=0;
+  while(node){requireField(++depth<=12,"Слишком длинная цепочка версий.");node=catalog.get(node.par)}
+  catalog.set(p.id,p);titles.add(p.t.toLowerCase());
+  return {...p,p:0,demo:true,dl:!!p.dlUrl,community:true,order:1000+n,cv:(n+8)%24}
+ })
+}
+
+return check
+})();
+function singleLine(text,k){
+ const lines=text.split("\n").filter(x=>x.startsWith(k+":"));
+ return lines.length===1?lines[0].slice(k.length+1).trim():""
+}
+async function liveReleases(s,users){
+ const out=new Map();
+ if(!s.releases?.length)return out;
+ const model=studioModel(s,users||await q("SELECT uid, nick FROM users;"),Date.now());
+ for(const r of s.releases){
+  const pid=r.card.id,par=r.card.par;
+  if(r.hidden||par&&!out.has(par)&&!releaseBase.some(p=>p.id===par))continue;
+  const proof=s.claims.find(c=>c.id===r.proof&&c.uid===r.uid&&c.pid===pid&&c.kind==="work");
+  if(proof&&model.verified(proof)&&!model.summary(r.uid,pid).blocked)out.set(pid,r)
+ }
+ return out
+}
+async function publicCatalogue(){
+ const live=await liveReleases((await studioRead()).s);
+ return {version:1,projects:Array.from(live.values(),r=>r.card)}
+}
+async function publicFile(b){
+ authorCheck(typeof b.pid==="string"&&/^c-[a-z0-9][a-z0-9_-]{0,37}$/.test(b.pid),noPublicFile,404);
+ const r=(await liveReleases((await studioRead()).s)).get(b.pid),p=r?.file;
+ authorCheck(p,noPublicFile,404);
+ if(!Object.hasOwn(b,"part"))return {ok:true,title:r.card.t,...fileInfo(p),parts:p.parts};
+ authorCheck(b.sha256===p.sha256,noPublicFile,404);
+ return readPart(p,b.part)
+}
+const releaseConflict="Заявка или каталог изменились. Обновите список и повторите проверку.";
+async function evidence(id,book){
+ const params={$id:u8(id)};
+ const [ticket,owner,report]=await Promise.all([
+  q("DECLARE $id AS Utf8; SELECT kind,st,text,contact FROM inbox WHERE id=$id;",params),
+  q("DECLARE $id AS Utf8; SELECT uid,pid FROM own WHERE id=$id;",params),
+  q("DECLARE $id AS Utf8; SELECT verdict,res,ts FROM checks WHERE id=$id;",params)
+ ].map(async rows=>(await rows)[0]));
+ authorCheck(ticket?.kind==="publish"&&owner?.uid,"У заявки нет подтверждённого аккаунта.",409);
+ authorCheck(["ok","warn"].includes(report?.verdict),"Нужен завершённый отчёт без запрета на публикацию.",409);
+ const file=book.all.find(f=>f.ticket===id),scan=JSON.parse(report.res).upload;
+ if(file||scan||ticket.text.endsWith("\n[Файл на проверке]")){
+  authorCheck(file?.ready&&!file.deleting&&file.uid===owner.uid&&uploadMatch(file,scan)&&scan.scan==="clean","Нет положительного заключения для этой версии файла.",409)
+ }
+ return {ticket,owner,report,file}
+}
+function verifyCard(b,ctx,proof,nick,past){
+ const {ticket,owner,file}=ctx,text=ticket.text,p=b.card,cat=singleLine(text,"Категория");
+ const type={app:"ПрИИложение",game:"ИИгра",mod:"МодИИфикация",server:"Онлайн-сервер или сборка"}[p?.c];
+ authorCheck(typeof type==="string"&&(cat===type||cat.startsWith(type+" для «"))&&singleLine(text,"Цена")==="Бесплатно","Проверьте тип проекта и цену. Доступен только бесплатный выпуск.");
+ authorCheck(p.a===nick&&p.par===(proof.parent||"")&&p.demoUrl===singleLine(text,"Демо"),"Проверьте ник, основу и демо.");
+ authorCheck(!p.dlUrl||!file&&p.dlUrl===singleLine(text,"Полная версия"),"Проверьте ссылку на полную версию.");
+ const card=file?{...p,dlUrl:"https://dsaskarov.github.io/download.html#"+p.id}:p;
+ const serialized=JSON.stringify(card);
+ authorCheck(![b.ticket,ticket.contact,proof.pid,owner.uid,file?.id].some(x=>x&&x.length>4&&serialized.includes(x)),"Не добавляйте служебные данные в карточку.");
+ try{validateCards({version:1,projects:[...past.map(r=>r.card),card]},releaseBase)}catch(e){authorCheck(false,e.message)}
+ return card
+}
+function releaseEvent(s,action,pid,who){
+ s.releaseEvents=[...(s.releaseEvents||[]),{action,pid,who,ts:Date.now()}].slice(-60)
+}
+// A stale queue tab must never reopen a ticket after publication.
+async function reviewWrite(id,st,who,patch){
+ const p={$id:u8(id),$st:u8(st),$who:u8(who)},respond=patch.text!==undefined;
+ let sql="DECLARE $id AS Utf8; DECLARE $st AS Utf8; DECLARE $who AS Utf8; ";
+ if(respond){
+  sql+="DECLARE $ts AS Uint64; DECLARE $by AS Utf8; DECLARE $text AS Utf8; ";
+  Object.assign(p,{$ts:u64(patch.now),$by:u8(patch.by),$text:u8(patch.text)})
+ }else{sql+="DECLARE $note AS Utf8; ";p.$note=u8(patch.note)}
+ sql+=`$gate = (SELECT id FROM inbox WHERE id=$id AND kind="publish"u AND (st!="ok"u OR $st="ok"u));
+ UPDATE inbox ON SELECT id,$st AS st,$who AS who`+(respond?"":",$note AS note")+" FROM $gate;";
+ if(respond)sql+=" UPSERT INTO replies (id,ts,by,text) SELECT id,$ts AS ts,$by AS by,$text AS text FROM $gate;";
+ await q(sql,p);
+ const row=(await q("DECLARE $id AS Utf8; SELECT st,who FROM inbox WHERE id=$id;",{$id:u8(id)}))[0];
+ return row?.st===st&&row.who===who
+}
+async function commitRelease(raw,s,r,report,who,inventory){
+ s.version++;s.revision=crypto.randomBytes(12).toString("hex");
+ const data=JSON.stringify(s);
+ authorCheck(Buffer.byteLength(data)<750000,"Лимит каталога. Обратитесь к администратору.",503);
+ // One serializable YDB transaction. If a reviewer raced us, all three writes are empty.
+ const sql=`DECLARE $sk AS Utf8; DECLARE $old AS Utf8; DECLARE $next AS Utf8;
+ DECLARE $id AS Utf8; DECLARE $uid AS Utf8; DECLARE $pid AS Utf8; DECLARE $who AS Utf8;
+ DECLARE $verdict AS Utf8; DECLARE $ts AS Uint64; DECLARE $res AS Utf8;
+ ${r.file?'DECLARE $bk AS Utf8; DECLARE $inv AS Utf8;':""}
+ $gate = (SELECT k FROM cfg WHERE k=$sk AND v=$old
+  ${r.file?'AND $bk IN (SELECT k FROM cfg WHERE k=$bk AND v=$inv)':""}
+  AND $id IN (SELECT id FROM inbox WHERE id=$id AND kind="publish"u AND st="work"u)
+  AND $id IN (SELECT id FROM own WHERE id=$id AND uid=$uid AND pid=""u)
+  AND $id IN (SELECT id FROM checks WHERE id=$id AND verdict=$verdict AND ts=$ts AND res=$res));
+ UPDATE cfg ON SELECT k,$next AS v FROM $gate;
+ UPDATE own ON SELECT $id AS id,$pid AS pid FROM $gate;
+ UPDATE inbox ON SELECT $id AS id,"ok"u AS st,$who AS who FROM $gate;`;
+ const params={$sk:u8(studioKey),$old:u8(raw),$next:u8(data),$id:u8(r.ticket),$uid:u8(r.uid),$pid:u8(r.card.id),
+  $who:u8(who),$verdict:u8(report.verdict),$ts:u64(num(report.ts)),$res:u8(report.res)};
+ if(r.file){params.$bk=u8(bookKey);params.$inv=u8(inventory)}
+ let failure;
+ try{await q(sql,params)}catch(e){failure=e}
+ const current=await studioRead();
+ if(current.s.releases?.some(x=>x.ticket===r.ticket&&x.stamp===r.stamp))return;
+ if(failure&&current.raw===raw)throw failure;
+ authorCheck(false,releaseConflict,409)
+}
+async function catalogue(b,who){
+ const {raw,s}=await studioRead(),past=s.releases||[],action=b.action;
+ const book=await bookRead();
+ if(action==="list"){
+  const live=await liveReleases(s);
+  return {ok:true,version:s.version,used:inventorySize(book),capacity,items:past.map(r=>({pid:r.card.id,title:r.card.t,hidden:r.hidden,active:live.has(r.card.id)}))}
+ }
+ if(action==="hide"||action==="restore"){
+  const r=past.find(x=>x.card.id===b.pid);
+  authorCheck(b.reviewed===true&&b.version===s.version&&r&&r.hidden===(action==="restore"),releaseConflict,409);
+  r.hidden=action==="hide";
+  if(!r.hidden){
+   const {ticket,owner,file}=await evidence(r.ticket,book);
+   authorCheck(ticket.st==="ok"&&owner.pid===b.pid&&owner.uid===r.uid&&(r.file?uploadMatch(file,r.file):!file)&&(await liveReleases(s)).has(b.pid),"Сначала проверьте заявку, права и доступность основы.",409)
+  }
+  releaseEvent(s,action,b.pid,who);await studioCommit(raw,s);
+  return {ok:true}
+ }
+ authorCheck(["preview","publish","inspect"].includes(action)&&typeof b.ticket==="string"&&/^[a-z0-9]{6,40}$/i.test(b.ticket),"Проверьте действие и заявку.");
+ const id=b.ticket,old=past.find(x=>x.ticket===id);
+ if(old){
+  authorCheck(action==="publish"&&old.stamp===b.stamp&&b.card?.id===old.card.id,releaseConflict,409);
+  return {ok:true,pid:old.card.id}
+ }
+ const ctx=await evidence(id,book),{ticket,owner,file,report}=ctx;
+ authorCheck(ticket.st==="work"&&!owner.pid,releaseConflict,409);
+ if(action==="inspect"){
+  authorCheck(file&&file.sha256===b.sha256,"Вложение недоступно.",404);
+  return readPart(file,b.part)
+ }
+ authorCheck(b.reviewed===true&&(!file||b.checkedSha===file.sha256),"Подтвердите ручную проверку именно этой версии.");
+ const proof=studioMatch(s,id,owner),users=await q("SELECT uid, nick FROM users;");
+ authorCheck(proof&&!studioModel(s,users,Date.now()).summary(proof.uid,proof.pid).blocked,"Подтвердите права на работу и разрешите споры.",409);
+ const card=verifyCard(b,ctx,proof,users.find(x=>x.uid===owner.uid)?.nick,past);
+ const stamp=shaOf(JSON.stringify([raw,id,owner.uid,report.res,num(report.ts),report.verdict,card,file?.id]));
+ moveClaim(s,id,owner,proof,card.id);
+ const r={ticket:id,uid:owner.uid,proof:proof.id,card,stamp,hidden:false,file:file?{...fileInfo(file),id:file.id,parts:file.parts}:null};
+ s.releases=[...past,r];
+ authorCheck((await liveReleases(s,users)).has(card.id),"Проверьте выпуск основы и права участников.",409);
+ if(action==="preview")return {ok:true,stamp,card,verdict:report.verdict,...(file?{upload:fileInfo(file)}:{})};
+ authorCheck(stamp===b.stamp,releaseConflict,409);
+ releaseEvent(s,action,card.id,who);
+ await commitRelease(raw,s,r,report,who,book.raw);
+ return {ok:true,pid:card.id}
+}
+
 exports.handler = async (event, ctx) => {
   const hd = event.headers || {}, origin = hd.Origin || hd.origin || "";
   const method = event.httpMethod || "GET", qs = event.queryStringParameters || {}, a = qs.a || "";
@@ -1151,8 +1507,8 @@ exports.handler = async (event, ctx) => {
     if (!TG_SECRET || !same(got.padEnd(48).slice(0, 48), TG_SECRET)) return { statusCode: 403, body: "no" };
     await db(ctx); const b = parse(event) || {};
     if (b.done) { await cfgSet("backup_last", JSON.stringify({ ts: Date.now(), ok: !!b.ok, size: Number(b.size) || 0 })); return { statusCode: 200, body: "{}" } }
-    const SKIP = new Set(["usess", "msess", "ucode", "rl", "checks", "hits"]), out = {}, cut = [];
-    for (const t of ["users", "uauth", "uprof", "ulogin", "team", "teamacc", "own", "orders", "purch", "receipts", "scores", "rate", "inbox", "msgs", "replies", "mgames", "tg", "tglink", "tgout", "statsub", "bans", "prio", "devs", "dlscan", "modlog", "mgon", "pv", "hstat", "cfg"]) {
+    const SKIP = new Set(["usess", "msess", "ucode", "rl", "hits"]), out = {}, cut = [];
+    for (const t of ["users", "uauth", "uprof", "ulogin", "team", "teamacc", "own", "orders", "purch", "receipts", "scores", "rate", "inbox", "msgs", "replies", "mgames", "tg", "tglink", "tgout", "statsub", "bans", "prio", "devs", "dlscan", "modlog", "mgon", "pv", "hstat", "cfg", "checks"]) {
       if (SKIP.has(t)) continue; try { const r = await q(`SELECT * FROM ${t};`); out[t] = r; if (r.length >= 1000) cut.push(t) } catch (_) {} }
     const json = JSON.stringify({ v: 1, ts: Date.now(), cut, tables: out }, (k, v) => v && typeof v === "object" && "low" in v && "high" in v ? String(v) : v);
     let tok = ""; try { tok = smtpDec(await cfgGet("ydisk_enc")) } catch (_) {}
@@ -1167,16 +1523,24 @@ exports.handler = async (event, ctx) => {
     return { statusCode: 200, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ok: true, on }) };
   }
   // Автопроверка заявок на публикацию (GitHub Actions): выдаёт непроверенные заявки и принимает результаты
-  if ((a === "checkq" || a === "checkres") && method === "POST") {
+  if ((a === "checkq" || a === "checkres" || a === "checkfile") && method === "POST") {
     const got = String(hd["X-Cron-Key"] || hd["x-cron-key"] || "");
-    if (!TG_SECRET || !same(got.padEnd(48).slice(0, 48), TG_SECRET)) return { statusCode: 403, body: "no" };
+    if (!TG_SECRET || !/^[0-9a-f]{48}$/.test(got) || !same(got,TG_SECRET)) return {statusCode:403,body:"no"};
     await db(ctx);
-    if (a === "checkq") { const r = await q(`SELECT i.id AS id, i.subj AS subj, i.text AS text FROM inbox AS i LEFT JOIN checks AS c ON i.id = c.id WHERE i.kind = "publish" AND c.id IS NULL AND (i.st = "new" OR i.st = "work") LIMIT 10;`);
-      return { statusCode: 200, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ items: r.map(x => ({ id: x.id, subj: x.subj, urls: (String(x.text).match(/https:\/\/[^\s"'<>]+/g) || []).slice(0, 5) })) }) } }
-    const b = parse(event) || {}, id = clean(b.id, 40), verdict = ["ok", "warn", "bad"].includes(b.verdict) ? b.verdict : "warn", res = String(JSON.stringify(b.res || {})).slice(0, 8000);
-    const it = (await q(`DECLARE $id AS Utf8; SELECT subj FROM inbox WHERE id=$id;`, { $id: TypedValues.utf8(id) }))[0]; if (!it) return { statusCode: 404, body: "no" };
-    await q(`DECLARE $id AS Utf8; DECLARE $v AS Utf8; DECLARE $r AS Utf8; DECLARE $ts AS Uint64; UPSERT INTO checks (id, verdict, res, ts) VALUES ($id, $v, $r, $ts);`,
-      { $id: TypedValues.utf8(id), $v: TypedValues.utf8(verdict), $r: TypedValues.utf8(res), $ts: TypedValues.uint64(Date.now()) });
+    if(a==="checkfile")return responseOf("",()=>forScanner(parse(event)||{}));
+    if(a==="checkq"){
+      const r=await q(`SELECT i.id AS id, i.subj AS subj, i.text AS text, i.ts AS ts FROM inbox AS i LEFT JOIN checks AS c ON i.id = c.id WHERE i.kind = "publish" AND c.id IS NULL AND (i.st = "new" OR i.st = "work") ORDER BY ts LIMIT 42;`);
+      return responseOf("",()=>queueUploads(r))
+    }
+    const b=parse(event)||{},id=clean(b.id,40);
+    const it=(await q(`DECLARE $id AS Utf8; SELECT subj,kind,st FROM inbox WHERE id=$id;`,{$id:u8(id)}))[0];
+    if(it?.kind!=="publish"||!["new","work"].includes(it.st)||(await q("DECLARE $id AS Utf8; SELECT id FROM checks WHERE id=$id;",{$id:u8(id)})).length)return reply(200,{ok:true,skipped:true},"");
+    let checked;
+    try{checked=await parseScan(b,id)}catch(e){return reply(e.authorStatus||503,{error:"Отчёт не принят."},"")}
+    if(!checked)return reply(200,{ok:true,retry:true},"");
+    const {verdict,res}=checked;
+    await q(`DECLARE $id AS Utf8; DECLARE $v AS Utf8; DECLARE $r AS Utf8; DECLARE $ts AS Uint64; INSERT INTO checks (id, verdict, res, ts) VALUES ($id, $v, $r, $ts);`,
+      {$id:u8(id),$v:u8(verdict),$r:u8(res),$ts:u64(Date.now())});
     const V = { ok: "✅ Автопроверка пройдена", warn: "⚠️ Автопроверка: есть замечания", bad: "⛔ Автопроверка: опасно, не публиковать" }[verdict];
     const lines = (Array.isArray(b.res && b.res.lines) ? b.res.lines : []).slice(0, 12).map(x => "• " + esc(String(x).slice(0, 160))).join("\n");
     if (verdict === "bad") await notifyPrio("publish", 1, "<b>" + esc(it.subj) + "</b>\n" + V + "\n" + lines, id); else await notify("pub", "<b>" + esc(it.subj) + "</b>\n" + V + "\n" + lines, id);
@@ -1213,11 +1577,24 @@ exports.handler = async (event, ctx) => {
           if (rows[0]) { await npdCancel(rows[0].id); await setSt(rows[0].id, "refunded") } } } } catch (e) { console.error("yk hook", e && e.message) }
     return { statusCode: 200, headers: { "Content-Type": "text/plain" }, body: "ok" };
   }
-  if (a === "ping") return reply(200, { ok: true, ts: Date.now() }, origin);
+  if (a === "ping") return reply(200, { ok: true, publishing:true, uploads:true, ts: Date.now() }, origin);
   if (!ORIGINS.includes(origin)) return reply(403, { error: "Запрос с чужого сайта" }, origin);
   try { try { await db(ctx) } catch (_) { await new Promise(r => setTimeout(r, 700)); await db(ctx) } } catch (e) { console.error("db", e && e.message); return reply(503, { error: "Сервер просыпается, попробуйте через минуту", detail: process.env.DEBUG === "1" ? String(e && e.message).slice(0, 300) : undefined, tok: process.env.DEBUG === "1" ? !!(ctx && ctx.token) : undefined }, origin) }
 
   if(a==="voice"&&method==="GET")return reply(200,{prod:VOICE,price:voicePrice,lifetime:true,available:!!(YK_SECRET&&YK_SHOP)},origin);
+  if(a==="published"&&method==="GET")return responseOf(origin,publicCatalogue);
+  if(a==="publicFile"&&method==="POST")return responseOf(origin,async()=>{
+   const b=parse(event)||{};
+   if(Object.hasOwn(b,"part")){
+    const now=Date.now(),key="file:"+ipOf(event,hd)+":"+Math.floor(now/3600000)%2;
+    const usage=await limit(key,now,0,500);
+    authorCheck(!usage.err,"Лимит скачиваний. Повторите позже.",429);
+    const payload=await publicFile(b);
+    await q("DECLARE $ip AS Utf8; DECLARE $ts AS Uint64; DECLARE $n AS Uint64; UPSERT INTO rl (ip,ts,cnt) VALUES ($ip,$ts,$n);",{$ip:u8(key),$ts:u64(now),$n:u64(usage.cnt+1)});
+    return payload
+   }
+   return publicFile(b)
+  });
   if(a==="creators"&&method==="GET")return await studioAPI(qs,null,false,origin,true);
   if (a === "news" && method === "GET") return reply(200,await newsFeed(),origin);
   if (a === "status" && method === "GET") { let m = {}; try { m = JSON.parse(await cfgGet("maint") || "{}") } catch (_) {}
@@ -1391,6 +1768,7 @@ exports.handler = async (event, ctx) => {
     return reply(200, pub, origin) }
   if (a === "u" && method === "POST") { const b = parse(event) || {}, op = String(b.op || ""), u = await userOf(b.token);
     if (!u) return reply(401, { error: "Войдите заново", need: "login" }, origin);
+    if(op==="projectUpload")return responseOf(origin,()=>packageAction(b,u));
     if(op==="creators")return await studioAPI(b,u,false,origin);
     if (op === "me") { const tm = await teamOfUser(u), adm = !!(tm && tm.role === "admin") || await isAdminChat(u.chat); return reply(200, { user: { nick: u.nick, since: num(u.ts), named: !/^Автор-/.test(u.nick) }, admin: adm, team: tm ? { name: tm.name, role: tm.role, title: ROLES[tm.role].t, perms: ROLES[tm.role].p } : null, projects: await myProjects(u.uid, adm) }, origin) }
     if (op === "nick") { const n = clean(b.nick, 30).replace(/^@/, ""), tm = await teamOfUser(u); if (tm ? (n.length < 2 || BAD.test(n) || LINK.test(n) || /^Автор-/i.test(n)) : nickBad(n)) return reply(400, { error: "Ник от 2 до 30 знаков, без ссылок и служебных слов" }, origin);
@@ -1539,12 +1917,21 @@ exports.handler = async (event, ctx) => {
      try{application=await studioRead();workId=studioSubmission(b,id,acc,application.s,now)}
      catch(e){if(e.authorStatus)return reply(e.authorStatus,{error:e.message},origin);throw e}
     }
+    if(b.uploadId){
+      if(!acc)return reply(403,{error:"Вложение доступно только для заявки автора."},origin);
+      try{
+       const item=await attachPackage(b,acc,id,text);
+       await submitPackage(item,{$s:u8(subj),$t:u8(text+"\n[Файл на проверке]"),$c:u8(contact),$ts:u64(now),$u:u8(acc.uid)});
+      }catch(e){return reply(e.authorStatus||503,{error:e.authorStatus?e.message:"Не удалось подтвердить отправку. Проверьте раздел «Мои проекты» перед повтором."},origin)}
+      await q("DECLARE $ip AS Utf8; DECLARE $ts AS Uint64; DECLARE $n AS Uint64; UPSERT INTO rl (ip,ts,cnt) VALUES ($ip,$ts,$n);",{$ip:u8("q:"+ip),$ts:u64(now),$n:u64(lim.cnt+1)})
+    }else{
     await q(`DECLARE $id AS Utf8; DECLARE $k AS Utf8; DECLARE $s AS Utf8; DECLARE $t AS Utf8; DECLARE $c AS Utf8; DECLARE $st AS Utf8; DECLARE $e AS Utf8; DECLARE $ts AS Uint64; DECLARE $ip AS Utf8; DECLARE $n AS Uint64;
       UPSERT INTO inbox (id, kind, subj, text, contact, st, who, note, ts) VALUES ($id, $k, $s, $t, $c, $st, $e, $e, $ts); UPSERT INTO rl (ip, ts, cnt) VALUES ($ip, $ts, $n);`,
       { $id: TypedValues.utf8(id), $k: TypedValues.utf8(kind), $s: TypedValues.utf8(subj), $t: TypedValues.utf8(text), $c: TypedValues.utf8(contact), $st: TypedValues.utf8("new"), $e: TypedValues.utf8(""),
         $ts: TypedValues.uint64(now), $ip: TypedValues.utf8("q:" + ip), $n: TypedValues.uint64(lim.cnt + 1) });
     if (acc) await q(`DECLARE $id AS Utf8; DECLARE $u AS Utf8; DECLARE $p AS Utf8; DECLARE $t AS Utf8; DECLARE $ts AS Uint64; UPSERT INTO own (id, uid, pid, title, ts) VALUES ($id, $u, $p, $t, $ts);`,
       { $id: u8(id), $u: u8(acc.uid), $p: u8(""), $t: u8(subj), $ts: u64(now) });
+    }
     if(acc)for(let attempt=0;attempt<2;attempt++){
       try{
        if(attempt){application=await studioRead();studioSubmission(b,id,acc,application.s,now)}
@@ -1553,7 +1940,7 @@ exports.handler = async (event, ctx) => {
     }
     const pr = prioOf(kind, subj + " " + text);
     if (pr < 3) await notifyPrio(kind, pr, esc(subj || "без темы") + " — " + esc(text.slice(0, 250)), id); else { await setPrio(id, 3);
-    await notify({ publish: "pub", complaint: "rep", idea: "idea", resume: "job" }[kind], "<b>" + esc(KINDS[kind]) + "</b>: " + esc(subj || "без темы") + " — " + esc(kind === "resume" ? "откройте mod.html" : text.slice(0, 200)) + (kind === "publish" ? "\n\n🤖 Автопроверка запущена: демо, вирусы и шпионские программы, поведение страницы. Результат придёт в течение часа — можно уже открыть и опробовать." : ""), id) }
+    await notify({ publish: "pub", complaint: "rep", idea: "idea", resume: "job" }[kind], "<b>" + esc(KINDS[kind]) + "</b>: " + esc(subj || "без темы") + " — " + esc(kind === "resume" ? "откройте mod.html" : text.slice(0, 200)) + (kind === "publish" ? "\n\nЗаявка поставлена в очередь проверки. Дождитесь отчёта. Вложения проверяйте только в изоляции." : ""), id) }
     return reply(200, { ok: true, id, ...(acc?{workId,reviewReady}:{}) }, origin);
   }
   if (a === "mod" && method === "POST") {
@@ -1570,6 +1957,7 @@ exports.handler = async (event, ctx) => {
     if (op === "logout") { if (me.tok) await q(`DECLARE $h AS Utf8; DELETE FROM msess WHERE h=$h;`, { $h: TypedValues.utf8(Hs("m|" + me.tok)) }); return reply(200, { ok: true }, origin) }
     if (op === "me") return reply(200, { role: me.role, title: R0.t, name: me.name, perms: R0.p, ban: R0.ban, roles: Object.fromEntries(Object.entries(ROLES).filter(([k]) => k !== "admin").map(([k, v]) => [k, v.t])) }, origin);
     const NO = reply(403, { error: "Это не входит в ваш уровень доступа." }, origin);
+    if(op==="catalog")return me.role==="admin"?responseOf(origin,()=>catalogue(b,me.name)):NO;
     if(op==="creators")return me.role==="admin"?await studioAPI(b,null,true,origin):NO;
     if (op === "newsList") return me.role==="admin"?reply(200,await newsFeed(),origin):NO;
     if (op === "newsPublish") return publishArticle(b,me,origin);
@@ -1612,14 +2000,20 @@ exports.handler = async (event, ctx) => {
       await setPrio(id, p); await mlog(who, "сменил приоритет на «" + PRIO[p].replace(/^\S+ /, "") + "»", KINDS[r[0].kind] + ": " + (r[0].subj || id)); return reply(200, { ok: true }, origin) }
     if (op === "reply") { const id = clean(b.id, 120), text = clean(b.text, 1500), st = QST[b.st] ? String(b.st) : "work"; if (text.length < 2) return reply(400, { error: "Напишите ответ." }, origin);
       const r = await q(`DECLARE $id AS Utf8; SELECT kind, subj FROM inbox WHERE id=$id;`, { $id: TypedValues.utf8(id) }); if (!r[0] || !can(KPERM[r[0].kind])) return NO;
-      if(st==="ok"&&r[0].kind==="publish"&&!await studioReviewOK(id))return reply(409,{error:"Сначала подтвердите права в разделе авторов."},origin);
+      if(r[0].kind==="publish"){
+       const bound=(await q("DECLARE $id AS Utf8; SELECT pid FROM own WHERE id=$id;",{$id:u8(id)}))[0]?.pid;
+       if(st==="ok"&&!bound||st!=="ok"&&bound?.startsWith("c-"))return reply(409,{error:"Выпускайте и снимайте проект через управление каталогом."},origin);
+       if(st==="ok"&&!await studioReviewOK(id))return reply(409,{error:"Сначала подтвердите права в разделе авторов."},origin)
+      }
       let by = me.name; if (can("team") && b.as) { const as = clean(b.as, 40), tm = (await q(`SELECT name FROM team;`)).map(x => x.name); if (as === "Дмитрий (админ)" || tm.includes(as)) by = as }
       const now = Date.now();
       if (r[0].kind === "call") { const [, room] = id.split("~"); if (!ROOMS[room]) return reply(400, { error: "Комната не найдена" }, origin);
         const mid = crypto.randomBytes(6).toString("hex"), nn = by.replace(/ \(админ\)$/, "").slice(0, 18) + " ✓ команда";
         await q(`DECLARE $r AS Utf8; DECLARE $ts AS Uint64; DECLARE $id AS Utf8; DECLARE $n AS Utf8; DECLARE $t AS Utf8; DECLARE $ip AS Utf8; UPSERT INTO msgs (room, ts, id, n, t, ip) VALUES ($r, $ts, $id, $n, $t, $ip);`,
           { $r: TypedValues.utf8(room), $ts: TypedValues.uint64(now), $id: TypedValues.utf8(mid), $n: TypedValues.utf8(nn), $t: TypedValues.utf8(text), $ip: TypedValues.utf8("team") }) }
-      await q(`DECLARE $id AS Utf8; DECLARE $ts AS Uint64; DECLARE $by AS Utf8; DECLARE $t AS Utf8; DECLARE $st AS Utf8; DECLARE $w AS Utf8;
+      if(r[0].kind==="publish"){
+       if(!await reviewWrite(id,st,me.name,{now,by,text}))return reply(409,{error:releaseConflict},origin)
+      }else await q(`DECLARE $id AS Utf8; DECLARE $ts AS Uint64; DECLARE $by AS Utf8; DECLARE $t AS Utf8; DECLARE $st AS Utf8; DECLARE $w AS Utf8;
         UPSERT INTO replies (id, ts, by, text) VALUES ($id, $ts, $by, $t); UPDATE inbox SET st=$st, who=$w WHERE id=$id;`,
         { $id: TypedValues.utf8(id), $ts: TypedValues.uint64(now), $by: TypedValues.utf8(by), $t: TypedValues.utf8(text), $st: TypedValues.utf8(st), $w: TypedValues.utf8(me.name) });
       if (r[0].kind === "publish") await tellAuthor(id, "Ответ команды (" + esc(by) + "):\n" + esc(text.slice(0, 1200)) + "\n\nСтатус: <b>" + esc(QST[st] || st) + "</b>");
@@ -1628,7 +2022,9 @@ exports.handler = async (event, ctx) => {
       const st = QST[b.st] ? String(b.st) : "";
       const r = await q(`DECLARE $k AS Utf8; SELECT id, subj, text, contact, st, who, note, ts FROM inbox WHERE kind=$k ORDER BY ts DESC LIMIT 100;`, { $k: TypedValues.utf8(kind) });
       const acc = {}; if (kind === "publish") for (const x of r) { const o = (await q(`DECLARE $id AS Utf8; SELECT o.pid AS pid, u.nick AS nick FROM own AS o LEFT JOIN users AS u ON o.uid = u.uid WHERE o.id=$id;`, { $id: u8(x.id) }))[0]; if (o) acc[x.id] = { workId:o.pid||studioCode(x.id), nick: o.nick || "(аккаунт удалён)", pid: o.pid || "" } }
-      return reply(200, { items: r.filter(x => !st || x.st === st).map(x => ({ acc: acc[x.id] || null, id: x.id, subj: x.subj, text: x.text, contact: can("contacts") ? x.contact : (x.contact ? "скрыто — видит только админ" : ""), st: x.st, stT: QST[x.st] || x.st, who: x.who, note: x.note, ts: num(x.ts) })) }, origin) }
+      const uploads=new Map();
+      if(kind==="publish"&&me.role==="admin")for(const p of (await bookRead()).all)if(p.ticket&&!p.deleting)uploads.set(p.ticket,fileInfo(p));
+      return reply(200, { items: r.filter(x => !st || x.st === st).map(x => ({ upload:uploads.get(x.id), acc: acc[x.id] || null, id: x.id, subj: x.subj, text: x.text, contact: can("contacts") ? x.contact : (x.contact ? "скрыто — видит только админ" : ""), st: x.st, stT: QST[x.st] || x.st, who: x.who, note: x.note, ts: num(x.ts) })) }, origin) }
     if (op === "orders") { if (me.role !== "admin") return NO; // последние заказы и чьи они — чтобы вручную привязать покупку к аккаунту
       const r = await q(`SELECT id, prod, st, ts FROM orders ORDER BY ts DESC LIMIT 30;`), out = [];
       for (const o of r) { const p = (await q(`DECLARE $id AS Utf8; SELECT p.uid AS uid, u.nick AS nick FROM purch AS p LEFT JOIN users AS u ON p.uid = u.uid WHERE p.id=$id;`, { $id: u8(o.id) }))[0];
@@ -1684,6 +2080,7 @@ exports.handler = async (event, ctx) => {
     if (op === "setpid") { const id = clean(b.id, 120), pid = String(b.pid || "").trim(); if (!can("q:publish")) return NO;
       if (!/^[a-z0-9:_-]{1,40}$/i.test(pid)) return reply(400, { error: "ID карточки: латиница, цифры, - и _" }, origin);
       const o = (await q(`DECLARE $id AS Utf8; SELECT uid,pid FROM own WHERE id=$id;`, { $id: u8(id) }))[0]; if (!o) return reply(404, { error: "У заявки нет аккаунта автора" }, origin);
+      if(pid.startsWith("c-")||o.pid?.startsWith("c-")||(await bookRead()).all.some(f=>f.ticket===id))return reply(409,{error:"Используйте выпуск карточки в заявке."},origin);
       try{await studioAttach(id,o,pid)}catch(e){if(e.authorStatus)return reply(e.authorStatus,{error:e.message},origin);throw e}
       await q(`DECLARE $id AS Utf8; DECLARE $p AS Utf8; UPDATE own SET pid=$p WHERE id=$id;`, { $id: u8(id), $p: u8(pid) });
       await tellAuthor(id, "Проект привязан к карточке каталога — статистика игроков теперь копится в кабинете и в боте (/my).");
@@ -1691,8 +2088,14 @@ exports.handler = async (event, ctx) => {
     if (op === "qset") { const id = clean(b.id, 120), st = String(b.st || ""), note = clean(b.note, 500); if (!QST[st]) return reply(400, { error: "Неверный статус" }, origin);
       const r = await q(`DECLARE $id AS Utf8; SELECT kind, subj FROM inbox WHERE id=$id;`, { $id: TypedValues.utf8(id) }); if (!r[0]) return reply(404, { error: "Заявка не найдена" }, origin);
       if (!can(KPERM[r[0].kind])) return NO;
-      if(st==="ok"&&r[0].kind==="publish"&&!await studioReviewOK(id))return reply(409,{error:"Сначала подтвердите права в разделе авторов."},origin);
-      await q(`DECLARE $id AS Utf8; DECLARE $st AS Utf8; DECLARE $w AS Utf8; DECLARE $n AS Utf8; UPDATE inbox SET st=$st, who=$w, note=$n WHERE id=$id;`, { $id: TypedValues.utf8(id), $st: TypedValues.utf8(st), $w: TypedValues.utf8(me.name), $n: TypedValues.utf8(note) });
+      if(r[0].kind==="publish"){
+       const bound=(await q("DECLARE $id AS Utf8; SELECT pid FROM own WHERE id=$id;",{$id:u8(id)}))[0]?.pid;
+       if(st==="ok"&&!bound||st!=="ok"&&bound?.startsWith("c-"))return reply(409,{error:"Выпускайте и снимайте проект через управление каталогом."},origin);
+       if(st==="ok"&&!await studioReviewOK(id))return reply(409,{error:"Сначала подтвердите права в разделе авторов."},origin)
+      }
+      if(r[0].kind==="publish"){
+       if(!await reviewWrite(id,st,me.name,{note}))return reply(409,{error:releaseConflict},origin)
+      }else await q(`DECLARE $id AS Utf8; DECLARE $st AS Utf8; DECLARE $w AS Utf8; DECLARE $n AS Utf8; UPDATE inbox SET st=$st, who=$w, note=$n WHERE id=$id;`, { $id: TypedValues.utf8(id), $st: TypedValues.utf8(st), $w: TypedValues.utf8(me.name), $n: TypedValues.utf8(note) });
       if (r[0].kind === "publish") await tellAuthor(id, "Статус заявки: <b>" + esc(QST[st]) + "</b>" + (note ? "\n" + esc(note) : ""));
       await mlog(who, "заявка «" + QST[st] + "»", KINDS[r[0].kind] + ": " + (r[0].subj || id) + (note ? " — " + note : "")); return reply(200, { ok: true }, origin) }
     if (op === "trafday") { if (!can("mods")) return NO; const day = String(b.day || ""); if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return reply(400, { error: "bad" }, origin);

@@ -12,7 +12,8 @@ remix=dict(project,id="c-remix",t="Маяк на двоих",a="Команда",
 def run(browser,width):
     errors=[]
     context=browser.new_context(viewport={"width":width,"height":864},service_workers="block",locale="ru-RU")
-    fixtures=[project,app,remix]
+    hosted=dict(project,id="c-hosted",t="Маяк для ПК",dlUrl=url+"download.html#c-hosted")
+    fixtures=[project,app,remix,hosted]
     def intercept(route):
         req=route.request;u=urlparse(req.url)
         if req.url.startswith(url):
@@ -22,6 +23,7 @@ def run(browser,width):
             if root in path.parents and path.is_file():return route.fulfill(path=path)
         if u.hostname=="functions.yandexcloud.net":
             a=parse_qs(u.query).get("a",[""])[0]
+            if a=="published":return route.fulfill(json={"version":1,"projects":fixtures},headers={"Access-Control-Allow-Origin":url.rstrip("/")})
             if a in ["mod","submit","elogin","ulogin","plogin","post"]:errors.append(a)
             return route.fulfill(json={"items":[],"ok":True,"enabled":False},headers={"Access-Control-Allow-Origin":url.rstrip("/")})
         return route.abort()
@@ -36,7 +38,10 @@ def run(browser,width):
         p.goto(url+"?project="+item["id"]+"#catalog")
         expect(p.locator("#dlg h2").first).to_have_text(item["t"])
         expect(p.locator("#dlg [data-demo]")).to_have_attribute("href",item["demoUrl"])
-        if item["dlUrl"]:expect(p.locator("#dlg [data-dl]")).to_have_attribute("href",item["dlUrl"])
+        if item==hosted:
+            expect(p.locator('#dlg a[href="./download.html#c-hosted"]')).to_be_visible()
+            expect(p.locator("#dlg [data-dl]")).to_have_count(0)
+        elif item["dlUrl"]:expect(p.locator("#dlg [data-dl]")).to_have_attribute("href",item["dlUrl"])
         if item["par"]:expect(p.locator("#dlg")).to_contain_text(project["t"])
         fits()
     p.goto(url+"#games")

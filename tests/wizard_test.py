@@ -56,6 +56,10 @@ def run_case(browser, root, width, kind):
             result = {"user": account}
         elif action == "u" and body.get("op") == "whoami" and body.get("token") == SESSION:
             result = account
+        elif action == "ping":
+            result = {"ok": True}
+        elif action == "published":
+            result = {"version": 1, "projects": []}
         elif action == "status":
             result = {"maint": False}
         elif action == "probe":
