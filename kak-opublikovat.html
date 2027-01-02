@@ -1,5 +1,5 @@
 <!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://smartcaptcha.cloud.yandex.ru https://smartcaptcha.yandexcloud.net https://mc.yandex.ru https://mc.yandex.com https://yastatic.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://smartcaptcha.cloud.yandex.ru https://smartcaptcha.yandexcloud.net; font-src https://fonts.gstatic.com; img-src 'self' data: https://smartcaptcha.cloud.yandex.ru https://smartcaptcha.yandexcloud.net https://mc.yandex.ru https://mc.yandex.com; connect-src https://functions.yandexcloud.net https://smartcaptcha.cloud.yandex.ru https://smartcaptcha.yandexcloud.net https://mc.yandex.ru https://mc.yandex.com; frame-src https://smartcaptcha.cloud.yandex.ru https://smartcaptcha.yandexcloud.net https://mc.yandex.ru https://mc.yandex.com; object-src 'none'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="strict-origin-when-cross-origin">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://smartcaptcha.cloud.yandex.ru https://smartcaptcha.yandexcloud.net https://mc.yandex.ru https://mc.yandex.com https://yastatic.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://smartcaptcha.cloud.yandex.ru https://smartcaptcha.yandexcloud.net; font-src https://fonts.gstatic.com; img-src 'self' data: https://smartcaptcha.cloud.yandex.ru https://smartcaptcha.yandexcloud.net https://mc.yandex.ru https://mc.yandex.com; connect-src 'self' https://functions.yandexcloud.net https://smartcaptcha.cloud.yandex.ru https://smartcaptcha.yandexcloud.net https://mc.yandex.ru https://mc.yandex.com; frame-src https://smartcaptcha.cloud.yandex.ru https://smartcaptcha.yandexcloud.net https://mc.yandex.ru https://mc.yandex.com; object-src 'none'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="description" content="Опубликовать приложение, игру, мод или сервер в каталоге «прИИложения»: пошаговый мастер с автопроверкой."><meta property="og:title" content="Публикация проекта — прИИложения"><meta property="og:description" content="Опубликовать приложение, игру, мод или сервер в каталоге «прИИложения»: пошаговый мастер с автопроверкой."><meta name="theme-color" content="#0B0A0E">
 <link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="icon" type="image/png" sizes="120x120" href="/favicon-120.png">
 <style>*{box-sizing:border-box}html,body{margin:0}[hidden]{display:none!important}</style><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-192.png"><link rel="canonical" href="https://dsaskarov.github.io/kak-opublikovat.html"><meta property="og:url" content="https://dsaskarov.github.io/kak-opublikovat.html"><meta property="og:type" content="website"><meta property="og:site_name" content="ИИгры онлайн"><meta property="og:locale" content="ru_RU"><meta name="robots" content="noindex,follow"><script>(function(m,e,t,r,i,k,a){m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};m[i].l=1*new Date();k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a)})(window,document,"script","https://mc.yandex.ru/metrika/tag.js","ym");ym(114027004,"init",{clickmap:true,trackLinks:true,accurateTrackBounce:true,webvisor:true});</script></head><body>
@@ -55,7 +55,7 @@ window.IIGRY_ACC=(function(){
     const T=[["Telegram",()=>tgFlow(async()=>(await post("ulogin",{})).j,done,"Без пароля: бот @iigry_bot спросит «Это вы?», вы нажмёте «Да» — и сайт сам вас впустит.")],["Почта",()=>codeFlow("e",done)],["Телефон",()=>codeFlow("p",done)]];
     const show=n=>{[...tabs.children].forEach((x,k)=>{x.setAttribute("aria-selected",k===n);x.className="btn"+(k===n?"":" ghost")});pane.innerHTML="";pane.append(T[n][1]())};
     T.forEach((t,n)=>{const b=mk("button",t[0]);b.type="button";b.setAttribute("role","tab");b.onclick=()=>show(n);tabs.append(b)});
-    box.append(tabs,pane);show(0);return box}
+    box.append(tabs,pane);show(1);return box}
   const linkTg=done=>tgFlow(()=>call("linktg"),done,"Бот спросит «Это вы?» — нажмите «Да», и Telegram привяжется к этому аккаунту.");
   return{tok,call,login,linkTg,human,out:async()=>{await call("out");set("")},drop:()=>set("")}})();
 </script><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@700;800;900&family=Golos+Text:wght@400;600&display=swap">
@@ -80,35 +80,80 @@ textarea{min-height:90px;resize:vertical}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.big{font:900 1.6rem Rubik;color:var(--gold);letter-spacing:1px}
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 [hidden]{display:none!important}
+main,.step,.checks,.checks>div,.f,.row>*,.nav{min-width:0;overflow-wrap:anywhere}input,textarea,select{min-width:0;max-width:100%}
+main{width:100%;grid-template-columns:minmax(0,1fr);padding-bottom:54px}.step,label.f,.checks{grid-template-columns:minmax(0,1fr)}
+.quick{display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-weight:600;font-size:.94rem}.quick a{text-underline-offset:4px}
+#tip{padding:10px 14px;border-left:3px solid var(--gold);background:#e7bd520a;margin:0;font-size:.92rem;color:#ddd9cc}
+#draftNote{color:#ffd590}#draftNote:empty{display:none}
+.nav button{color:inherit;font:inherit;border:0;background:transparent;padding:0;cursor:pointer}
+@media(max-width:520px){body{padding:12px}.step{padding:14px}.row .btn{flex:auto}.big{font-size:1.26rem}.nav span{font-size:.77rem}select{font-size:.94rem}}
 </style>
 <main>
 <h1>Публикация <b>проекта</b></h1>
-<p class="lead">Приложение, игра, мод или сервер. На каждом шаге сайт сам проверяет, всё ли готово: когда все пункты зелёные — откроется следующий шаг. Публиковать могут только зарегистрированные авторы — вход через почту, Telegram или привязанный телефон. Черновик сохраняется в этом браузере.</p>
+<p class="lead">Подготовьте ссылку на демо и подтверждение авторства. Черновик хранится в этом браузере. До отправки можно вернуться к пройденным шагам.</p>
+<div class="quick"><a href="publication.html" target="_blank" rel="noopener">Инструкция с примерами ↗</a><a href="masterskaya.html">Создать игру</a><a href="otvet.html">Статус заявки</a></div>
+<p id="draftNote" role="status"></p>
 <div class="bar" aria-hidden="true"><i id="bar"></i></div>
 <div class="nav" id="nav"></div>
+<aside id="tip"></aside>
 <section class="step" id="step" aria-live="polite"></section>
 <div class="row"><button class="btn ghost" id="prev" type="button">← Назад</button><button class="btn" id="next" type="button">Дальше →</button><button class="btn ghost" id="reset" type="button" style="margin-left:auto">Начать заново</button></div>
 <p class="muted">Вопросы — в <a href="./#talk">обсуждениях</a> или в Telegram <a href="https://t.me/dsaskarov" target="_blank" rel="noopener">@dsaskarov</a>.</p>
 </main>
-<script src="author-price.js"></script>
+<script src="community.js"></script><script src="author-price.js"></script>
 <script>
 const PROJ=[{"id": "p01", "t": "Кот на орбите", "a": "pixel_ira", "p": 0, "c": "game", "soon": false}, {"id": "p05", "t": "Ферма слов", "a": "tanya_words", "p": 0, "c": "game", "soon": false}, {"id": "p08", "t": "Оригами-блоки", "a": "origami_bot", "p": 0, "c": "game", "soon": false}, {"id": "p09", "t": "Меню за минуту", "a": "cafe_lena", "p": 0, "c": "app", "soon": false}, {"id": "p13", "t": "Лови баги", "a": "dsaskarov", "p": 0, "c": "game", "soon": false}, {"id": "p14", "t": "Звёздный почтальон", "a": "dsaskarov", "p": 49, "c": "game", "soon": false}, {"id": "p15", "t": "Быстрее нейросети", "a": "dsaskarov", "p": 1, "c": "game", "soon": false}, {"id": "p17", "t": "Озвучка и расшифровка", "a": "dsaskarov", "p": 0, "c": "app", "soon": false}, {"id": "p18", "t": "Пульсар", "a": "dsaskarov", "p": 0, "c": "game", "soon": false}, {"id": "p19", "t": "Жизнь с нуля", "a": "dsaskarov", "p": 0, "c": "game", "soon": false}, {"id": "p20", "t": "Жезл: смена инспектора", "a": "dsaskarov", "p": 0, "c": "game", "soon": false}, {"id": "p21", "t": "Континенты", "a": "dsaskarov", "p": 0, "c": "game", "soon": false}],API="https://functions.yandexcloud.net/d4enbk0c6huhltqsm5av",$=id=>document.getElementById(id);
 const BAD=/(ху[йяеёи]|пизд|бля|[её]б[аоуи]н|муда[кч]|пидо|гандон|шлюх|казино|ставк|букмекер|водк|алкогол|наркот|viagra|casino)/i,LINKRE=/(https?:\/\/|www\.|t\.me\/|\.(ru|com|net|org|рф|io|me)\b)/i,RESV=/dsaskarov|адм[иi]н|admin|модер|moder|иигр|iigr|поддержк|support|команд|официал|official|claude|anthropic/i;
-const K="iigry-pubwiz";let W={i:0,cat:"app",forG:"",par:"",chg:"",title:"",genre:"",desc:"",demo:"",full:"",price:0,buy:"",mode:"external",wanted:"",proof:"",license:"",intermediate:0,open:true,nick:"",con:"",own:false,pub:false,rules:false,pr:{},ticket:""};
-try{W=Object.assign(W,JSON.parse(localStorage.getItem(K)||"{}"))}catch(_){}
-try{if(!W.nick)W.nick=localStorage.getItem("iigry-nick")||""}catch(_){}
-{const m=/^#remix=([\w-]{1,20})$/.exec(location.hash);if(m&&PROJ.find(p=>p.id===m[1])&&!W.ticket){W.par=m[1];W.i=Math.max(W.i,2);const p=PROJ.find(p=>p.id===m[1]);W.cat=p.c;W.open=true}}
-if(W.v!==2){W.i=0;W.v=2}
-let ME=null,LB=null;
-async function loadMe(){if(!IIGRY_ACC.tok()){ME=null;return}const j=await IIGRY_ACC.call("me");ME=j.user||null}
-const save=()=>{try{localStorage.setItem(K,JSON.stringify(W))}catch(_){}};
+const handoff="iigry-pubwiz", fresh=()=>({i:0,cat:"app",forG:"",par:"",chg:"",title:"",genre:"",desc:"",demo:"",full:"",price:0,buy:"",mode:"external",wanted:"",proof:"",license:"",intermediate:0,open:false,nick:"",con:"",own:false,pub:false,rules:false,pr:{},ticket:""});
+let W=fresh(),K="",ME=null,LB=null;
+function warnDraft(m){$("draftNote").textContent=m}
+function save(){
+ if(!K||!ME?.named)return false;
+ try{localStorage.setItem(K,JSON.stringify(W));return true}
+ catch{warnDraft("Браузер не сохраняет черновик. Скопируйте текст и сохраните номер после отправки.");return false}
+}
+function restoreDraft(){
+ W=fresh();K="";
+ if(!ME?.named)return;
+ K=handoff+":"+encodeURIComponent(ME.nick)+":"+(ME.since||0);
+ try{
+  const prev=JSON.parse(localStorage.getItem(K)||"null");
+  let incoming=null;
+  try{incoming=JSON.parse(localStorage.getItem(handoff)||"null")}catch{}
+  if(prev)Object.assign(W,prev);
+  if(incoming?.workshop===true&&(!prev||confirm("Заменить текущий черновик игрой из Мастерской? Отправленные заявки сохранятся в кабинете."))){
+   W=Object.assign(fresh(),{cat:"game",title:incoming.title||"",desc:incoming.desc||"",genre:incoming.genre||"",demo:incoming.demo||""});
+   if(save())localStorage.removeItem(handoff)
+  }else if(!prev&&incoming?.v===2&&incoming.nick===ME.nick&&!incoming.workshop&&confirm("Восстановить прежний черновик с этим ником на данном устройстве?")){
+   W=Object.assign(fresh(),incoming,{own:false,rules:false,pub:false,open:false,con:"",pr:{}});
+   if(save())localStorage.removeItem(handoff)
+  }
+ }catch{warnDraft("Не удалось восстановить черновик. Проверьте настройки хранения в браузере.")}
+ if(!Number.isInteger(W.i)||W.i<0||W.i>7)W.i=0;
+ if(W.ticket&&!/^[a-z0-9]{8,20}$/.test(W.ticket))W.ticket="";
+ const match=/^#remix=([\w-]{1,40})$/.exec(location.hash),p=match&&PROJ.find(x=>x.id===match[1]);
+ if(p&&!W.ticket&&W.par!==p.id&&(!W.title||confirm("Изменить основу текущего черновика?"))){
+  W.par=p.id;W.cat=p.c;W.chg="";W.open=W.own=W.rules=W.pub=false;W.i=2;save()
+ }
+ if(match)history.replaceState(null,"",location.pathname+location.search)
+}
+async function loadMe(){
+ ME=null;K="";W=fresh();
+ if(!IIGRY_ACC.tok())return;
+ const j=await IIGRY_ACC.call("me");ME=j.user||null;
+ if(!ME&&j.error)warnDraft("Не удалось проверить вход. Обновите страницу, чтобы восстановить черновик.");
+ restoreDraft()
+}
 const base=()=>PROJ.find(p=>p.id===W.par);
 const el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
-async function probe(key,url){W.pr[key]={st:"w",url};draw();try{const r=await fetch(API+"?a=probe",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url})}),j=await r.json();
+async function probe(key,url){
+ if(!httpsURL(url)){W.pr[key]={st:"n",url,issues:["Укажите публичный HTTPS-адрес до 300 знаков без пароля и временного ключа."]};draw();return}
+ W.pr[key]={st:"w",url};draw();try{const r=await fetch(API+"?a=probe",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url})}),j=await r.json();
   W.pr[key]=r.ok?{st:j.ok?"y":"n",url,issues:j.issues||[],kind:j.kind,host:j.host}:{st:"n",url,issues:[j.error||"Не получилось проверить"]}}catch(_){W.pr[key]={st:"n",url,issues:["Нет связи с сервером проверки — попробуйте ещё раз"]}}save();draw()}
 const prOk=(key,url)=>W.pr[key]&&W.pr[key].url===url&&W.pr[key].st==="y";
 const {quote,money}=DSAPrice;
 function httpsURL(value){
+  if(window.DSACommunity&&!DSACommunity.publicLink(value.trim()))return false;
   try{const u=new URL(value.trim());return u.protocol==="https:"&&!!u.hostname&&!u.username&&!u.password&&/^https:\/\//i.test(value.trim())}
   catch(_){return false}
 }
@@ -140,7 +185,7 @@ const S=[
  {t:"Вход",h:"Шаг 1. Войдите на сайт",f:b=>{b.append(el("p","Войдите на сайт, чтобы следить за заявкой и статистикой в личном кабинете.","muted"));
    if(!ME){LB=LB||IIGRY_ACC.login(async()=>{await loadMe();LB=null;draw()});b.append(LB);return}
    b.append(el("p","Вы вошли как «"+ME.nick+"».",null));if(!ME.named){const i=el("input");i.maxLength=30;i.placeholder="Например, PixelFox";const bt=el("button","Сохранить ник","btn gold");bt.type="button";const m=el("p","","muted");
-     bt.onclick=async()=>{bt.disabled=true;const j=await IIGRY_ACC.call("nick",{nick:i.value});bt.disabled=false;if(j.nick){ME.nick=j.nick;ME.named=true;draw()}else m.textContent=j.error||"Не получилось"};
+     bt.onclick=async()=>{bt.disabled=true;const j=await IIGRY_ACC.call("nick",{nick:i.value});bt.disabled=false;if(j.nick){ME.nick=j.nick;ME.named=true;restoreDraft();draw()}else m.textContent=j.error||"Не получилось"};
      b.append(lab("Выберите постоянный ник — его увидят все (2–30 знаков)",i),bt,m)}
    const a=el("a","Мой кабинет →");a.href="kabinet.html";b.append(a)},
   c:()=>[[!!ME,"Вы вошли на сайт"],[!!(ME&&ME.named),"Выбран постоянный ник"]]},
@@ -152,11 +197,11 @@ const S=[
    if(W.par){b.append(lab("Что вы изменили (5–140 знаков)",inp("chg",140,"Например: новый режим на двоих")));const a=el("a","Посмотреть основу в каталоге →");a.href="./?project="+encodeURIComponent(W.par)+"#catalog";a.target="_blank";b.append(a)}},
   c:()=>W.par?[[!!base(),"Основа найдена в каталоге"],[W.chg.trim().length>=5,"Коротко описано, что изменено"]]:[[true,"Оригинальный проект"]]},
  {t:"Описание",h:"Шаг 4. Название и описание",f:b=>{b.append(lab("Название (3–80 знаков)",inp("title",80)),lab("Жанр или назначение",inp("genre",40,"Аркада, головоломка, для бизнеса…")),lab("Описание (20–400 знаков): что это и чем интересно",area("desc",400)))},
-  c:()=>{const t=W.title.trim(),d=W.desc.trim(),all=t+" "+W.genre+" "+d;return[[t.length>=3,"Название не короче 3 знаков"],[d.length>=20,"Описание не короче 20 знаков ("+d.length+")"],[!LINKRE.test(all),"В названии и описании нет ссылок — для них отдельные поля"],[!BAD.test(all),"Нет мата, рекламы ставок, алкоголя и т. п."],[!PROJ.some(p=>p.t.toLowerCase()===t.toLowerCase()),"Такого названия ещё нет в каталоге"]]}},
+  c:()=>{const t=W.title.trim(),d=W.desc.trim(),all=t+" "+W.genre+" "+d;return[[t.length>=3&&t.length<=80&&W.genre.length<=40,"Название 3–80 знаков, жанр до 40"],[d.length>=20&&d.length<=400,"Описание 20–400 знаков ("+d.length+")"],[!LINKRE.test(all),"В названии и описании нет ссылок — для них отдельные поля"],[!BAD.test(all),"Нет мата, рекламы ставок, алкоголя и т. п."],[!PROJ.some(p=>p.t.toLowerCase()===t.toLowerCase()),"Такого названия ещё нет в каталоге"]]}},
  {t:"Демо",h:"Шаг 5. Ссылка на демо",f:b=>{b.append(el("p","Ссылка https://, по которой проект открывается в браузере без установки. Подойдут GitHub Pages, itch.io, «Поделиться» в Claude, свой сайт. Для мода или сервера — страница с описанием, скриншотами и адресом.","muted"));
    b.append(lab("Демо",inp("demo",300,"https://")));const r=el("div",null,"row");const bt=el("button","Проверить ссылку","btn gold");bt.type="button";bt.onclick=()=>probe("demo",W.demo.trim());r.append(bt);b.append(r);
-   b.append(lab("Полная версия или файл — если есть (необязательно)",inp("full",300,"https://")));if(W.full.trim()){const r2=el("div",null,"row"),b2=el("button","Проверить полную версию","btn ghost");b2.type="button";b2.onclick=()=>probe("full",W.full.trim());r2.append(b2);b.append(r2)}},
-  c:()=>{const d=W.demo.trim(),f=W.full.trim(),out=[[/^https:\/\//.test(d),"Ссылка на демо начинается с https://"],[prOk("demo",d),probeText("demo",d)]];if(f)out.push([prOk("full",f),probeText("full",f)]);return out}},
+   b.append(lab("Полная версия или файл — если есть (необязательно)",inp("full",300,"https://")));{const r2=el("div",null,"row"),b2=el("button","Проверить полную версию","btn ghost");b2.type="button";b2.id="probeFull";b2.onclick=()=>probe("full",W.full.trim());r2.append(b2);b.append(r2)}},
+  c:()=>{const d=W.demo.trim(),f=W.full.trim(),out=[[httpsURL(d),"Публичная ссылка на демо начинается с https:// и не длиннее 300 знаков"],[prOk("demo",d),probeText("demo",d)]];if(f)out.push([httpsURL(f)&&prOk("full",f),probeText("full",f)]);return out}},
  {t:"Цена",h:"Шаг 6. Цена и код",f:b=>{
    const net=W.mode==="net",p=inp(net?"wanted":"price",9,"0,00");
    p.type="number";p.min=0;p.max=100000;p.step="0.01";p.inputMode="decimal";
@@ -181,11 +226,11 @@ const S=[
    b.append(ck("own","У меня есть право на публикацию. Для доработки указаны авторы предыдущих версий."),ck("pub","Согласен, что ник, название и описание будут опубликованы на сайте"));
    const r=ck("rules","Принимаю условия публикации");const a=el("a"," (прочитать)");a.href="./#terms";a.target="_blank";r.append(a);b.append(r)},
   c:()=>{const c=W.con.trim();return[[!!(ME&&ME.named),"Вы вошли и выбрали ник (шаг 1)"],[!c||/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(c),"Почта указана верно или не указана"],[httpsURL(W.proof),"Есть HTTPS-ссылка на релиз"],[W.license.trim().length>=10&&W.license.length<=240,"Описаны права на публикацию"],[W.own,"Вы заявили о наличии прав на проект"],[W.pub,"Согласие на публикацию ника"],[W.rules,"Условия публикации приняты"]]}},
- {t:"Отправка",h:"Шаг 8. Проверьте и отправьте",f:b=>{const bs=base();const L=[["Тип",{game:"ИИгра",app:"ПрИИложение",mod:"МодИИфикация",server:"Онлайн-сервер или сборка"}[W.cat]+(W.forG?" для «"+W.forG+"»":"")],["Основа",bs?bs.t+" (@"+bs.a+") — "+W.chg:"оригинал"],["Название",W.title],["Описание",W.desc],["Демо",W.demo],["Полная версия",W.full||"—"],["Цена",priceNote(calculation())],["Релиз",W.proof],["Основание прав",W.license],["Код открыт",W.open?"да":"нет"],["Автор",ME?ME.nick:"—"]];
-   const d=el("div",null,"checks");L.forEach(([k,v])=>{const x=el("div",k+": "+v,"i");d.append(x)});b.append(d);b.append(el("p","После отправки сайт попросит подтвердить, что вы не робот. Модератор проверит заявку, обычно в течение дня, а бот — проверит ссылки на вирусы и безопасность.","muted"));
+ {t:"Отправка",h:"Шаг 8. Проверьте и отправьте",f:b=>{const bs=base();const L=[["Тип",{game:"ИИгра",app:"ПрИИложение",mod:"МодИИфикация",server:"Онлайн-сервер или сборка"}[W.cat]+(W.forG?" для «"+W.forG+"»":"")],["Основа",bs?bs.t+" (@"+bs.a+") — "+W.chg:"оригинал"],["Название",W.title],["Жанр",W.genre||"—"],["Описание",W.desc],["Демо",W.demo],["Полная версия",W.full||"—"],["Цена",priceNote(calculation())],["Релиз",W.proof],["Основание прав",W.license],["Код открыт",W.open?"да":"нет"],["Автор",ME?ME.nick:"—"]];
+   const d=el("div",null,"checks");d.setAttribute("translate","no");L.forEach(([k,v])=>{const x=el("div",k+": "+v,"i");d.append(x)});b.append(d);b.append(el("p","При отправке может появиться проверка «Я не робот». Дождитесь номера заявки. До публикации команда проверит права, версию и ссылки.","muted"));
    const bt=el("button","Отправить на проверку","btn");bt.type="button";bt.id="send";bt.onclick=send;b.append(bt);b.append(el("p","","muted"))},c:()=>[[true,"Все шаги пройдены"]]},
- {t:"Статус",h:"Шаг 9. Заявка отправлена",f:b=>{b.append(el("p","Номер заявки:","muted"),el("div",W.ticket,"big"),el("p","Статус обновляется сам. Номер сохранён и на странице «Ответы на обращения».","muted"));const st=el("div","Загрузка статуса…","checks");st.id="tst";b.append(st);
-   const r=el("div",null,"row"),a=el("a","Ответы на обращения →","btn ghost");a.href="otvet.html#"+W.ticket;const n=el("button","Опубликовать ещё один проект","btn gold");n.type="button";n.onclick=()=>{localStorage.removeItem(K);location.hash="";location.reload()};if(W.workId){
+ {t:"Статус",h:"Шаг 9. Заявка отправлена",f:b=>{b.append(el("p","Номер заявки:","muted"),Object.assign(el("div",W.ticket,"big"),{translate:false}),el("p","Сохраните номер в личных заметках. По нему открываются ответы без входа. Не публикуйте его или ссылку на обращение.","muted"));const st=el("div","Загрузка статуса…","checks");st.id="tst";b.append(st);
+   const r=el("div",null,"row"),a=el("a","Ответы на обращения →","btn ghost");a.href="otvet.html#"+W.ticket;const n=el("button","Опубликовать ещё один проект","btn gold");n.type="button";n.onclick=()=>{try{if(K)localStorage.removeItem(K)}catch{}location.hash="";location.reload()};if(W.workId){
    const studio=el("a",W.reviewReady?"Проверить авторство в кабинете →":"Добавить подтверждение прав →","btn ghost");
    studio.href="kabinet.html?work="+encodeURIComponent(W.workId)+"#studio";
    b.append(el("p","Код работы — "+W.workId+". "+(W.reviewReady?"Ссылка на релиз и основание прав переданы на проверку.":"Сама заявка сохранена. Отправьте доказательства прав отдельно через студию, повторять публикацию не нужно."),"muted"));
@@ -194,38 +239,68 @@ const S=[
 function probeText(key,url){const p=W.pr[key];if(!url)return "Ссылка указана";if(!p||p.url!==url)return "Нажмите «Проверить ссылку»";if(p.st==="w")return "Проверяем…";
   if(p.st==="y")return "Ссылка открывается"+(p.kind==="file"?" (это файл)":" (страница)")+(p.issues&&p.issues.length?" · "+p.issues.join("; "):"");return "Проблема: "+(p.issues||[]).join("; ")}
 function lab(t,c){const l=el("label",null,"f");l.append(t,c);return l}
-function inp(k,max,ph){const i=el("input");i.value=W[k]==null?"":W[k];i.maxLength=max;if(ph)i.placeholder=ph;i.oninput=()=>{W[k]=k==="price"?i.value:i.value;save();upd()};return i}
-function area(k,max){const i=el("textarea");i.value=W[k]||"";i.maxLength=max;i.oninput=()=>{W[k]=i.value;save();upd()};return i}
-function sel(k,opts){const s=el("select");opts.forEach(([v,t])=>{const o=el("option",t);o.value=v;s.append(o)});s.value=W[k];s.onchange=()=>{W[k]=s.value;if(k==="par"&&s.value){const p=base();if(p){W.cat=p.c;W.open=true}}save();draw()};return s}
-function ck(k,t){const l=el("label",null,"ck"),c=el("input");c.type="checkbox";c.checked=!!W[k];c.onchange=()=>{W[k]=c.checked;save();upd()};l.append(c,el("span",t));return l}
+function inp(k,max,ph){const i=el("input");i.dataset.field=k;i.value=W[k]==null?"":W[k];i.maxLength=max;if(ph)i.placeholder=ph;i.oninput=()=>{W[k]=i.value;if(k!=="con")W.own=W.pub=W.rules=false;save();upd()};return i}
+function area(k,max){const i=el("textarea");i.dataset.field=k;i.value=W[k]||"";i.maxLength=max;i.oninput=()=>{W[k]=i.value;W.own=W.pub=W.rules=false;save();upd()};return i}
+function sel(k,opts){const s=el("select");s.dataset.field=k;opts.forEach(([v,t])=>{const o=el("option",t);o.value=v;s.append(o)});s.value=W[k];s.onchange=()=>{W[k]=s.value;W.own=W.pub=W.rules=false;if(k==="cat"){W.par="";W.chg="";W.forG=""}if(k==="par")W.chg="";if(k==="par"&&s.value){const p=base();if(p){W.cat=p.c}}save();draw()};return s}
+function ck(k,t){const l=el("label",null,"ck"),c=el("input");c.type="checkbox";c.dataset.field=k;c.checked=!!W[k];c.onchange=()=>{W[k]=c.checked;if(k==="open")W.own=W.pub=W.rules=false;save();upd()};l.append(c,el("span",t));return l}
 let chk=null;
-function upd(){if(W.i===5)refreshQuote();const r=S[W.i].c(),ok=r.every(x=>x[0]);chk.innerHTML="";r.forEach(([g,t])=>{if(t)chk.append(el("div",t,/Проверяем/.test(t)?"w":g?"y":"n"))});
+function upd(){
+ if(W.i===6)for(const k of ["own","pub","rules"]){const i=document.querySelector('[data-field="'+k+'"]');if(i)i.checked=!!W[k]}
+ if($("probeFull"))$("probeFull").disabled=!W.full.trim();if(W.i===5)refreshQuote();const r=S[W.i].c(),ok=r.every(x=>x[0]);chk.innerHTML="";r.forEach(([g,t])=>{if(t)chk.append(el("div",t,/Проверяем/.test(t)?"w":g?"y":"n"))});
   $("next").disabled=!ok;$("next").hidden=W.i>=S.length-2;$("prev").hidden=W.i===0||W.i===S.length-1;$("reset").hidden=W.i===S.length-1;
   const done=S.slice(0,-1).filter((s,i)=>i<W.i||(i===W.i&&ok)).length;$("bar").style.width=Math.round(done/(S.length-1)*100)+"%";
   [...$("nav").children].forEach((x,i)=>x.className=i===W.i?"cur":i<W.i?"ok":"")}
-function draw(){if(W.ticket)W.i=S.length-1;const s=S[W.i],b=$("step");b.innerHTML="";b.append(el("h2",s.h));s.f(b);if(W.i<S.length-2){chk=el("div",null,"checks");b.append(el("p","Автопроверка шага:","muted"),chk)}else chk=el("div");
-  $("nav").innerHTML="";S.forEach((x,i)=>$("nav").append(el("span",(i+1)+". "+x.t)));upd()}
+const tips=[
+ "Можно войти по коду из письма. Если аккаунт уже есть, используйте его, чтобы сохранить проекты и покупки.",
+ "Игра из Мастерской и своя готовая игра проходят одинаковую проверку. Для приложения укажите платформу в описании.",
+ "Выбирайте ближайшую версию. Если её нет в списке, уточните у команды, как добавить основу. Не объявляйте чужую работу оригиналом.",
+ "Назовите платформу, задачу и первый шаг. Например, «Таймер для Windows разбивает занятия на 25 минут. Нажмите Старт, чтобы начать отсчёт».",
+ "Загрузить файл прямо сюда нельзя. Дайте демо для браузера или страницу с обзором программы. Проверьте адреса без входа. Не добавляйте закрытые файлы, ключи и пароли.",
+ "Для бесплатного проекта оставьте 0. Открытый код отмечайте только при наличии опубликованных исходников. Предварительный расчёт не запускает продажу.",
+ "Подойдёт страница релиза с вашим ником и версией. Укажите, что создали сами и по какой лицензии используете чужие материалы.",
+ "Пройдитесь по ссылкам в отдельной вкладке. Для правки нажмите номер пройденного шага. Контактная почта в публичную карточку не попадёт.",
+ "Новая заявка ждёт разбора. Ответы видны в кабинете. При замечаниях сначала прочитайте, что именно нужно исправить."
+];
+function draw(){if(W.ticket)W.i=S.length-1;$("tip").textContent=tips[W.i];const s=S[W.i],b=$("step");b.innerHTML="";b.append(el("h2",s.h));s.f(b);if(W.i<S.length-2){chk=el("div",null,"checks");b.append(el("p","Автопроверка шага:","muted"),chk)}else chk=el("div");
+  $("nav").innerHTML="";S.forEach((x,i)=>{
+ const n=el("span",(i+1)+". "+x.t);
+ if(i===W.i)n.setAttribute("aria-current","step");
+ if(!W.ticket&&i<W.i){const btn=el("button",n.textContent);btn.type="button";btn.onclick=()=>{W.i=i;save();draw()};n.replaceChildren(btn)}
+ $("nav").append(n)
+});upd()}
 $("next").onclick=()=>{if(S[W.i].c().every(x=>x[0])&&W.i<S.length-2){W.i++;save();draw();scrollTo({top:0,behavior:"smooth"})}};
 $("prev").onclick=()=>{if(W.i>0){W.i--;save();draw()}};
-$("reset").onclick=()=>{if(confirm("Очистить черновик и начать заново?")){localStorage.removeItem(K);location.hash="";location.reload()}};
-async function send(){const bt=$("send"),msg=bt.nextSibling;bt.disabled=true;msg.textContent="Отправляем…";
-  for(let i=0;i<S.length-2;i++)if(!S[i].c().every(x=>x[0])){W.i=i;save();draw();return}
+$("reset").onclick=()=>{if(confirm("Очистить черновик и начать заново?")){try{if(K)localStorage.removeItem(K)}catch{}location.hash="";location.reload()}};
+function busy(value){$("prev").disabled=$("reset").disabled=value;$("nav").querySelectorAll("button").forEach(b=>b.disabled=value)}
+async function send(){const bt=$("send"),msg=bt.nextSibling;if(bt.disabled)return;
+  bt.disabled=true;busy(true);msg.textContent="Отправляем…";
+  for(let i=0;i<S.length-2;i++)if(!S[i].c().every(x=>x[0])){busy(false);W.i=i;save();draw();return}
   const bs=base(),text=["Категория: "+{game:"ИИгра",app:"ПрИИложение",mod:"МодИИфикация",server:"Онлайн-сервер или сборка"}[W.cat]+(W.forG?" для «"+W.forG+"»":""),"Название: "+W.title.trim(),"Жанр: "+W.genre.trim(),"Описание: "+W.desc.trim(),"Демо: "+W.demo.trim(),W.full.trim()?"Полная версия: "+W.full.trim():"",
     "Цена: "+priceNote(calculation()),"Релиз: "+W.proof.trim(),"Лицензия и права: "+W.license.trim(),"Открытый код: "+(W.open?"да":"нет"),bs?"Доработка проекта «"+bs.t+"» (@"+bs.a+", "+bs.id+") — что изменено: "+W.chg.trim():"Оригинал","Ник автора: "+(ME?ME.nick:""),"Автор заявляет о наличии прав и согласен на публикацию ника. Необходима проверка."].filter(Boolean).join("\n");
-  if(text.length>3000){msg.textContent="Заявка длиннее 3 000 знаков. Сократите описание или ссылки.";bt.disabled=false;return}
-  try{let pass=window.IIGRY_PASS?await IIGRY_PASS.need():"";let r=await fetch(API+"?a=submit",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({kind:"publish",proof:W.proof.trim(),license:W.license.trim(),parent:W.par||"",subj:"Новый проект: "+W.title.trim(),text,contact:W.con.trim(),pass,token:IIGRY_ACC.tok()})});
-    if(r.status===401&&window.IIGRY_PASS){IIGRY_PASS.clear&&IIGRY_PASS.clear();pass=await IIGRY_PASS.need();r=await fetch(API+"?a=submit",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({kind:"publish",proof:W.proof.trim(),license:W.license.trim(),parent:W.par||"",subj:"Новый проект: "+W.title.trim(),text,contact:W.con.trim(),pass,token:IIGRY_ACC.tok()})})}
-    const j=await r.json();if(r.status===403&&j.need){if(j.need==="login")IIGRY_ACC.drop();await loadMe();W.i=0;save();draw();return}if(!r.ok||!j.id)throw new Error(j.error||"Не получилось отправить");
+  if(text.length>3000){msg.textContent="Заявка длиннее 3 000 знаков. Сократите описание или ссылки.";busy(false);bt.disabled=false;return}
+  try{
+    const session=IIGRY_ACC.tok(),checkSession=()=>{
+     if(!session||session!==IIGRY_ACC.tok())throw Error("Аккаунт изменился. Обновите страницу для проверки входа.");
+    };
+    const current=await IIGRY_ACC.call("me");
+    if(!current.user?.named||current.user.nick!==ME?.nick||current.user.since!==ME?.since)throw new Error("Проверьте вход и обновите страницу. Отправка остановлена до подтверждения аккаунта.");
+    let pass=window.IIGRY_PASS?await IIGRY_PASS.need():"";checkSession();let r=await fetch(API+"?a=submit",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({kind:"publish",proof:W.proof.trim(),license:W.license.trim(),parent:W.par||"",subj:"Новый проект: "+W.title.trim(),text,contact:W.con.trim(),pass,token:session})});
+    if(r.status===401&&window.IIGRY_PASS){IIGRY_PASS.clear&&IIGRY_PASS.clear();pass=await IIGRY_PASS.need();checkSession();r=await fetch(API+"?a=submit",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({kind:"publish",proof:W.proof.trim(),license:W.license.trim(),parent:W.par||"",subj:"Новый проект: "+W.title.trim(),text,contact:W.con.trim(),pass,token:session})})}
+    const j=await r.json();if(r.status===403&&j.need){if(j.need==="login")IIGRY_ACC.drop();LB=null;await loadMe();W.i=0;save();draw();return}if(!r.ok||!j.id)throw new Error(j.error||"Не получилось отправить");
     W.ticket=j.id;W.reviewReady=j.reviewReady;W.workId=j.workId||"";try{const L=JSON.parse(localStorage.getItem("iigry-tickets")||"[]");L.push(j.id);localStorage.setItem("iigry-tickets",JSON.stringify(L.slice(-20)));localStorage.setItem("iigry-nick",ME.nick)}catch(_){}
-    save();draw();scrollTo({top:0,behavior:"smooth"})}catch(e){msg.textContent=e.message;bt.disabled=false}}
+    save();draw();scrollTo({top:0,behavior:"smooth"})}catch(e){msg.textContent=e.message;bt.disabled=false}finally{busy(false)}}
 async function poll(){const box=$("tst");if(!box)return;try{const r=await fetch(API+"?a=ticket&id="+encodeURIComponent(W.ticket)),j=await r.json();box.innerHTML="";
     if(!r.ok){box.append(el("div",j.error||"Статус пока недоступен","w"))}else{
-      box.append(el("div","Модерация: "+j.st,j.st==="Принято"?"y":j.st==="Отклонено"?"n":"w"));
-      if(!j.check)box.append(el("div","Автопроверка ботом: идёт (обычно до часа) — ссылки проверяются на вирусы, шпионские программы и безопасность","w"));
+      box.setAttribute("translate","no");box.append(el("div","Модерация: "+j.st,j.st==="Принято"?"y":j.st==="Отклонено"?"n":"w"));
+      if(j.st==="Принято")box.append(el("div","Проверьте карточку в каталоге и авторство в кабинете. Привязка может завершиться позже.","i"));if(!j.check)box.append(el("div","Отчёта о проверке ещё нет. Обновим статус автоматически.","w"));
       else{box.append(el("div",{ok:"Автопроверка пройдена",warn:"Автопроверка: есть замечания — модератор посмотрит",bad:"Автопроверка нашла опасность — заявку не опубликуют, напишите нам"}[j.check.verdict],j.check.verdict==="ok"?"y":j.check.verdict==="bad"?"n":"w"));j.check.lines.forEach(l=>box.append(el("div",l,"i")))}
       (j.replies||[]).forEach(x=>box.append(el("div","Ответ команды ("+x.by+"): "+x.text,"i")))}}catch(_){box.textContent="Нет связи — обновим позже"}
   setTimeout(poll,30000)}
-loadMe().catch(()=>{}).finally(draw);
+(async()=>{
+ if(window.DSACommunity)try{PROJ.push(...DSACommunity.check(await DSACommunity.read(),PROJ))}
+ catch{warnDraft("Дополнительные проекты пока недоступны. Если в списке нет вашей основы, обновите страницу позже.")}
+ await loadMe()
+})().catch(()=>warnDraft("Не удалось загрузить данные. Попробуйте ещё раз.")).finally(draw);
 </script>
 <script>/* Панель навигации «ИИгр»: назад, главная, игры, мастерская, кабинет; в играх — возврат в меню игры. На телефоне — крупные значки с подписями, как в приложениях */
 (function(){if(document.getElementById("iigry-nav")||(/IIgryApp/.test(navigator.userAgent)&&/\/games\//.test(location.pathname)))return;const P=location.pathname,inG=/\/games\//.test(P),base=inG?"../":"./",here=P.replace(/^.*\//,"")||"index.html",APP=/IIgryApp/.test(navigator.userAgent)&&inG;
